@@ -21,7 +21,6 @@ services:
       CONTEXT: 32k          # small for the stack test; raise later
       KV: fp16
       DRAFTING: auto        # never downloads a drafter on start
-      STRATA_SET: "vram-reserve-mib=256"
     restart: unless-stopped
 
 volumes:

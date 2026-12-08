@@ -1,0 +1,34 @@
+run: R2
+started: 2026-12-08T21:37:28+00:00
+config: CONTEXT=32k DRAFTING=auto FAMILY=inkling-2-mini KV=int8 MODEL=SQ-10 
+temperature: 0  max_tokens: 200
+============================================================
+PROMPT
+============================================================
+Explain briefly what a hash map is and when lookups degrade.
+============================================================
+REASONING
+============================================================
+The user asks for a brief explanation of hash map and when lookups degrade. Need answer concise. Need ensure accuracy: hash map stores key-value pairs using hash function to index buckets; average O(1) lookup, but degrades when many keys collide (poor hash/adversarial inputs), high load factor, or collisions cause chaining/probing; worst case O(n) or O(k) with k collisions. Mention resize/re
+
+I have thought about this long enough; time to give my answer.
+============================================================
+RESPONSE
+============================================================
+A hash map stores key–value pairs by hashing each key to a bucket, giving average O(1) lookup. Lookups degrade when many keys collide in the same bucket—due to a poor hash function, adversarial inputs, or a high load factor—so lookup becomes O(k) for k collisions, worst-case O(n). Resizing and good hashing mitigate this
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 28,
+ "prompt_ms": 2006.2,
+ "prompt_per_token_ms": 71.65,
+ "prompt_per_second": 14.0,
+ "predicted_n": 200,
+ "predicted_ms": 19976.5,
+ "predicted_per_token_ms": 107.981,
+ "predicted_per_second": 9.3,
+ "draft_n": 0,
+ "draft_n_accepted": 0
+}

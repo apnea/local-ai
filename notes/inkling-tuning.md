@@ -12,8 +12,8 @@ Restart between steps: `docker compose up -d` after editing the `environment:` b
 |---|---|---|
 | R0 | baseline (CONTEXT=32k, KV=fp16, DRAFTING=auto→off) | done |
 | R1 | `STRATA_SET=vram-reserve-mib=256` | pending |
-| R2 | R1 + `KV=int8` | pending |
-| R3 | R2 + `CONTEXT=8k` | pending |
+| R2 | R1 + `KV=int8` | done — neutral |
+| R3 | best + `CONTEXT=8k` | pending |
 | R4 | best + `DRAFTING=dflash2`, `DRAFT_VOCAB=en` | pending |
 | R5 | best + `STRATA_INK_DYNAMIC_PINNED_MIB=1024` (via STRATA_SET) | pending |
 | R6 | + `STRATA_EXCHANGE_ROTATE=1` (via STRATA_SET) | pending |
@@ -49,5 +49,15 @@ Note: all 4 DIMMs rated 2133 MT/s (dmidecode max-speed field = configured) → n
 
 **Verdict: neutral — no >5% gain (chat ≈ 9.4–9.8 vs baseline 9.4–10.1).** The freed 256MB is small against the ~3.5GB weight spill; as expected, marginal here. Dropping it from the config stack per the decision rule — but harmless; worth keeping on Phase B's Qwen4 config where the doc's tuned rows all used it.
 
+### R2 — `KV=int8` (2026-12-08, 21:35–21:38 UTC; R1 flag dropped → clean baseline+int8 comparison)
+
+| run | chat decode | code decode | prefill (≈1k) | total wall |
+|---|---|---|---|---|
+| 1 (21:35:36Z) | 9.3 | 9.4 | 126.0 | 53.8s |
+| 2 (21:36:32Z) | 9.3 | 9.3 | 126.4 | 54.7s |
+| 3 (21:37:28Z) | 9.3 | 9.3 | 126.4 | 54.4s |
+
+**Verdict: neutral — no >5% gain (chat 9.3 across all 3 runs vs baseline 9.4–10.1; prefill 126.0–126.4, at the low end of the baseline 129–144 range).** Very low run variance (±0.1), so this is a solid no-gain result, not noise. Note: int8 KV is a quality tradeoff as well as a perf knob — with no speed upside there's no reason to accept it. Dropping from the stack per the decision rule. Same Phase B caveat as R1: int8 KV halves KV cache VRAM, which only becomes interesting once CONTEXT grows past 32k (inference, not tuning).
+
 ---
-*Next step: R2 (`KV=int8`). Resume: set `KV: int8` in the compose `environment:`, `docker compose up -d`, wait healthy, run `scripts/measure.sh R2` 3x, log below. Raw outputs in `notes/runs/*-R1/`.*
+*Next step: R3 (`CONTEXT=8k`). Resume: set `CONTEXT: 8k` (keep `KV: fp16`, no STRATA_SET) in the compose `environment:`, `docker compose up -d`, wait healthy, run `scripts/measure.sh R3` 3x, log below. Raw outputs in `notes/runs/*-R2/`.*
