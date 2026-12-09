@@ -1,3 +1,5 @@
 .env
 .opencode/
 *.log
+
+models/

@@ -1,0 +1,34 @@
+run: R5
+started: 2026-12-09T05:06:52+00:00
+config: CONTEXT=32k DRAFTING=dflash2 FAMILY=inkling-2-mini KV=fp16 MODEL=SQ-10 STRATA_SET=STRATA_INK_DYNAMIC_PINNED_MIB=1024 
+temperature: 0  max_tokens: 16
+============================================================
+PROMPT
+============================================================
+List the action items from these notes (batch 18ef7d8b393d9995).
+
+The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. The quarterly report shows steady growth across all regions and the team plans to expand hiring in the next fiscal year. 
+============================================================
+REASONING
+============================================================
+The user asks list action items from
+============================================================
+RESPONSE
+============================================================
+There are no explicit
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 999,
+ "prompt_ms": 8068.1,
+ "prompt_per_token_ms": 8.076,
+ "prompt_per_second": 123.8,
+ "predicted_n": 16,
+ "predicted_ms": 1107.6,
+ "predicted_per_token_ms": 61.533,
+ "predicted_per_second": 16.3,
+ "draft_n": 18,
+ "draft_n_accepted": 10
+}

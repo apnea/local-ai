@@ -18,9 +18,11 @@ services:
       API_KEY: ${STRATA_API_KEY}
       FAMILY: inkling-2-mini
       MODEL: SQ-10
-      CONTEXT: 32k          # small for the stack test; raise later
+      CONTEXT: 32k          # R3 (8k) was neutral; reverted for R4
       KV: fp16
-      DRAFTING: auto        # never downloads a drafter on start
+      DRAFTING: dflash2     # R4 keeper: drafter forced past the VRAM-fit veto (see tuning log)
+      DRAFT_VOCAB: en
+      STRATA_INK_DRAFTER: dflash2
     restart: unless-stopped
 
 volumes:
