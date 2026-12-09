@@ -15,8 +15,9 @@ NVIDIA GTX 1070 8GB (Pascal, sm_61), Linux + Docker.
   fixed prompts (chat / code / ~1k-token prefill) at temperature 0, engine-side
   tok/s + draft acceptance, raw dumps to `notes/runs/<UTC>-<label>/`.
 - `qwen/measure-qwen.sh` — Phase B measurement script (Qwen4-35B-A3B), following the
-  "Six small GPUs" test-sheet methodology: one 10k-token empty-cache prefill +
-  4×500-token writes (2 prose / 2 code), mean of the four.
+  "Six small GPUs with Qwen 4 35B-A3B: the test sheet" methodology (Weights & Wonders,
+  [PDF](https://drive.google.com/file/d/1QZ0lNw2ffv-vqKfHJu4O2fH627Dfntvv/view)): one
+  10k-token empty-cache prefill + 4×500-token writes (2 prose / 2 code), mean of the four.
 - `harness/` — generic quality-test harness: same coding task to the local container
   and to an OpenCode agent, both scored against pre-written tests.
   Run: `harness/run-harness.sh <task> [--port 8080] [--label L]`.

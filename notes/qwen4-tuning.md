@@ -11,7 +11,13 @@ Hardware notes (from `~/src/Strata/docs/QWEN4_35B.md`):
 - Doc-recommended defaults for this path: **KV int8** (fastest prompt processing, tiny KL), MTP on (Control default `--spec 3`), `--prefill 4096` (Control), LOOP off.
 - A/B matrix (per plan): Q0 doc baseline (MTP on, int8) → Q1 MTP off → Q2 KV fp16 → Q3 best + `vram-reserve-mib=256`. Decision rule as in Phase A: keep a flag on >5% decode improvement.
 
-Measure: `scripts/measure-qwen.sh` — doc-methodology profile at 32k context: one **≈10k-token unique-prompt prefill** (synthetic records, protocol-style), then **4 × 500-token writes** as conversation continuations (cached 10k prefix), engine-reported timings, temperature 0, warmup discarded, raw dumps to `notes/runs/<UTC>-Qn/`.
+Measure: `qwen/measure-qwen.sh` — doc-methodology profile at 32k context (per the
+"Six small GPUs with Qwen 4 35B-A3B: the test sheet", Weights & Wonders,
+https://drive.google.com/file/d/1QZ0lNw2ffv-vqKfHJu4O2fH627Dfntvv/view — the source of
+the methodology, the comparable per-card numbers, and the flag rows): one **≈10k-token
+unique-prompt prefill** (synthetic records, protocol-style), then **4 × 500-token writes**
+as conversation continuations (cached 10k prefix), engine-reported timings, temperature 0,
+warmup discarded, raw dumps to `notes/runs/<UTC>-Qn/`.
 
 ## Iteration matrix
 
