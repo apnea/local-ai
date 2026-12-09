@@ -1,0 +1,19 @@
+PASS  t01_valid_basic
+PASS  t02_quoted_msg_with_spaces
+PASS  t03_missing_user_is_none_missing_msg_empty
+PASS  t04_empty_quoted_msg
+PASS  t05_quoted_user
+PASS  t06_unknown_level_invalid
+PASS  t07_bad_date_shape
+PASS  t08_bad_time_shape
+PASS  t09_date_not_range_validated
+PASS  t10_unclosed_quote_invalid
+PASS  t11_unknown_key_invalid
+PASS  t12_duplicate_key_invalid
+PASS  t13_junk_after_closing_quote
+PASS  t14_empty_and_whitespace_lines
+PASS  t15_extra_whitespace_between_tokens
+PASS  t16_tabs_inside_quoted_value
+PASS  t17_never_raises_on_garbage
+
+17/17 tests passed
