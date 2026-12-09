@@ -5,7 +5,8 @@ NVIDIA GTX 1070 8GB (Pascal, sm_61), Linux + Docker.
 
 **Key reference** — the methodology and per-card numbers this repo's Qwen measurements
 follow: *"Six small GPUs with Qwen 4 35B-A3B: the test sheet"* (Weights & Wonders, Dec 2026)
-— [test-sheet PDF](https://drive.google.com/file/d/1QZ0lNw2ffv-vqKfHJu4O2fH627Dfntvv/view).
+— [test-sheet PDF](https://drive.google.com/file/d/1QZ0lNw2ffv-vqKfHJu4O2fH627Dfntvv/view). [vid](https://www.youtube.com/watch?v=IDbTaNZjEfA)
+
 
 ## Contents
 
