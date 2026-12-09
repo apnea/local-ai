@@ -2,7 +2,7 @@
 # Fast-profile measurement for the Strata stack test (Inkling-2-Mini SQ-10, GTX 1070).
 # Uses the engine's own timings from the OpenAI-compatible API, not wall-clock.
 # Always dumps the raw request/response as plain text to notes/runs/<UTC>-<label>/.
-# Usage: scripts/measure.sh [label]     e.g. scripts/measure.sh R1
+# Usage: inkling/measure-inkling.sh [label]     e.g. inkling/measure-inkling.sh R1
 set -euo pipefail
 
 LABEL="${1:-run}"

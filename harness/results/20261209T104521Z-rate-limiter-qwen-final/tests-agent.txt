@@ -1,0 +1,14 @@
+PASS  t01_first_request_allowed
+PASS  t02_fills_then_denies
+PASS  t03_denial_does_not_count
+PASS  t04_half_open_boundary_exact
+PASS  t05_just_inside_window_counts
+PASS  t06_independent_keys
+PASS  t07_sliding_frees_one_by_one
+PASS  t08_max_one_request
+PASS  t09_large_window_allows_all
+PASS  t10_many_keys
+PASS  t11_denied_calls_do_not_shift_window
+PASS  t12_same_timestamp_burst
+
+12/12 tests passed

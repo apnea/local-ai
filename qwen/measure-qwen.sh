@@ -7,8 +7,8 @@
 #   - Context window 32,768. Thinking off, temperature 0. Warmup request discarded.
 # Raw request/response dumped to notes/runs/<UTC>-<label>/.
 #
-# Usage: scripts/measure-qwen.sh <label> [port] [container]
-#        e.g. scripts/measure-qwen.sh Q0 8081 strata-qwen4-mtp-off
+# Usage: qwen/measure-qwen.sh <label> [port] [container]
+#        e.g. qwen/measure-qwen.sh Q0 8081 strata-qwen4-mtp-off
 # Defaults: port 8080, container auto-detected among strata-qwen4-mtp-*.
 # The preset name is derived from the container name: strata-qwen4-mtp-off -> docker-mtp-off.
 set -euo pipefail
