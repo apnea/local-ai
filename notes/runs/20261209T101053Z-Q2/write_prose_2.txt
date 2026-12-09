@@ -1,0 +1,56 @@
+run: Q2
+started: 2026-12-09T10:10:53+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain the difference between latency and bandwidth to a new sysadmin, with one analogy and one concrete number. (18ef8e224afd064d)
+============================================================
+RESPONSE
+============================================================
+## Latency vs. Bandwidth
+
+**Analogy: A highway**
+
+- **Bandwidth** is the *number of lanes* on a highway. More lanes = more cars can travel simultaneously.
+- **Latency** is the *time it takes a single car to get from point A to point B*. It's about the minimum delay for one unit to make the trip.
+
+A highway can have 10 lanes (high bandwidth) but still take 2 hours to drive across (high latency) because it's 200 miles long. Conversely, a single-lane dirt road (low bandwidth) might get you there in 2 minutes (low latency) because it's right next door.
+
+---
+
+**Concrete numbers:**
+
+| Metric | Example |
+|--------|---------|
+| **Bandwidth** | A 1 Gbps network link can transfer ~125 MB/s |
+| **Latency** | A round-trip ping to a server in another country might be 150 ms |
+
+So you could be saturating a 1 Gbps link (plenty of bandwidth) and still have sluggish application performance because each request takes 150 ms to get a response (high latency).
+
+---
+
+**Why this matters as a sysadmin:**
+
+- **Bandwidth problems** → file transfers are slow, video buffers, backups take forever.
+- **Latency problems** → web pages feel unresponsive, database queries hang, SSH feels laggy even when idle.
+
+They require different fixes: bandwidth issues call for upgrading links or load-balancing traffic; latency issues call for caching, CDN placement, or reducing network hops.
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 60,
+ "prompt_ms": 1101.9,
+ "prompt_per_token_ms": 18.365,
+ "prompt_per_second": 54.5,
+ "predicted_n": 347,
+ "predicted_ms": 9886.3,
+ "predicted_per_token_ms": 28.491,
+ "predicted_per_second": 35.1,
+ "draft_n": 206,
+ "draft_n_accepted": 169
+}

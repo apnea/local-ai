@@ -1,0 +1,56 @@
+run: Q1
+started: 2026-12-09T10:00:18+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --kv fp16 --spec 2 --max-context 32768 --vram-reserve-mib 256
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain the difference between latency and bandwidth to a new sysadmin, with one analogy and one concrete number. (18ef8d8e5e4a844d)
+============================================================
+RESPONSE
+============================================================
+## Latency vs. Bandwidth
+
+**The Analogy: A Highway**
+
+- **Bandwidth** is the *number of lanes* on a highway. More lanes = more cars can travel at the same time.
+- **Latency** is the *time it takes a single car to get from point A to point B*. It's about the distance and speed limit, not how many cars are on the road.
+
+A highway can have 10 lanes (high bandwidth) but if the cities are 500 miles apart, each trip still takes hours (high latency). Conversely, a single-lane dirt road right next door (low bandwidth) gets you there in 2 minutes (low latency).
+
+---
+
+**The Concrete Numbers**
+
+| Metric | Example | Meaning |
+|---|---|---|
+| **Bandwidth** | 1 Gbps link | Can move ~125 MB/second in bulk |
+| **Latency** | 80 ms round-trip | A single request takes 0.08 seconds to reach the server and come back |
+
+So you could be copying a 1 GB file over that 1 Gbps link in about **8 seconds** (bandwidth doing its job), but if you're making thousands of small database queries, each one still pays that **80 ms** tax (latency), and *that* is what makes the application feel slow — even though your pipe is wide.
+
+---
+
+**Why this matters for a sysadmin:**
+
+- **Tuning for bandwidth** → upgrade links, enable jumbo frames, compress bulk transfers.
+- **Tuning for latency** → add caching, use CDN edge nodes, enable connection pooling, reduce round-trips (e.g., HTTP/2 multiplexing, query batching).
+
+They are *not* interchangeable. A fat pipe with high latency is still a problem for interactive workloads.
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 62,
+ "prompt_ms": 1172.1,
+ "prompt_per_token_ms": 18.905,
+ "prompt_per_second": 52.9,
+ "predicted_n": 401,
+ "predicted_ms": 11539.2,
+ "predicted_per_token_ms": 28.776,
+ "predicted_per_second": 34.8,
+ "draft_n": 246,
+ "draft_n_accepted": 203
+}

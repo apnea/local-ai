@@ -1,0 +1,52 @@
+run: Q3
+started: 2026-12-09T10:17:45+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256 --prefill 8192
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain the difference between latency and bandwidth to a new sysadmin, with one analogy and one concrete number. (18ef8e823b570c03)
+============================================================
+RESPONSE
+============================================================
+# Latency vs. Bandwidth
+
+## The Analogy: A Water Pipe
+
+Imagine a highway connecting your office to a data center.
+
+- **Bandwidth** is the **number of lanes** on that highway. More lanes = more cars (data) can travel simultaneously.
+- **Latency** is the **time it takes a single car** to drive from one end to the other. Even on a 20-lane highway, each car still needs to cover the distance.
+
+You can widen the highway (more bandwidth), but you can't make the distance shorter (lower latency) without physically moving the data center closer or upgrading the road itself.
+
+## The Concrete Number
+
+Say you have a link with:
+
+- **Bandwidth: 1 Gbps** (gigabit per second)
+- **Latency: 80 ms** (milliseconds, round-trip)
+
+Downloading a **1 GB file** over that link:
+
+- **Bandwidth-limited time:** 1 GB = 8 gigabits → 8 Gb ÷ 1 Gbps = **~8 seconds** of raw transfer.
+- **Latency impact:** Every TCP connection must pay the 80 ms round-trip *before* data starts flowing. If you open 1,000 tiny connections (e.g., loading 1,000 small files), each one pays that 80 ms handshake tax, and the total time balloons even though the aggregate bandwidth is huge.
+
+**The takeaway:** Bandwidth governs *how much* data moves per second. Latency governs *how long before the first bit arrives*. High-bandwidth, high-latency links (like satellite or trans-oceanic connections) are common—and they require protocol tuning (TCP window sizes, connection pooling, caching) to actually saturate the pipe.
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 62,
+ "prompt_ms": 1072.1,
+ "prompt_per_token_ms": 17.292,
+ "prompt_per_second": 57.8,
+ "predicted_n": 386,
+ "predicted_ms": 10404.7,
+ "predicted_per_token_ms": 26.955,
+ "predicted_per_second": 37.1,
+ "draft_n": 239,
+ "draft_n_accepted": 194
+}

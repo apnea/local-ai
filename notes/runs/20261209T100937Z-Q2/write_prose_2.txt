@@ -1,0 +1,59 @@
+run: Q2
+started: 2026-12-09T10:09:37+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain the difference between latency and bandwidth to a new sysadmin, with one analogy and one concrete number. (18ef8e10a8001179)
+============================================================
+RESPONSE
+============================================================
+## Latency vs. Bandwidth
+
+**The Analogy: A Highway**
+
+- **Bandwidth** is the *number of lanes* on a highway. More lanes = more cars can travel simultaneously.
+- **Latency** is the *time it takes a single car to get from point A to point B*. It's how long one trip takes, regardless of how many lanes exist.
+
+A highway can have 10 lanes (high bandwidth) but still take 2 hours to drive across (high latency) because the distance is long. Conversely, a single-lane dirt road (low bandwidth) right next door might get you there in 2 minutes (low latency).
+
+---
+
+**The Concrete Number**
+
+Imagine a server in New York and a user in London:
+
+- **Latency:** ~80 ms (the round-trip time for a single packet to go and come back)
+- **Bandwidth:** 1 Gbps (the pipe can carry 1 gigabit per second of data)
+
+That 80 ms latency means every request needs at least 80 ms before a response starts coming back — even if the bandwidth is enormous. This is why a fast connection can still *feel* slow when talking to a distant server: the bandwidth is there, but the delay per round-trip adds up, especially with many small requests (like loading a webpage with dozens of assets).
+
+---
+
+**Why this matters for a sysadmin:**
+
+| Problem | Likely culprit |
+|---|---|
+| "Downloads are slow" | Bandwidth bottleneck |
+| "The app feels laggy/responsive slowly" | Latency bottleneck |
+| "Large file transfer is fine but API calls are slow" | Latency (many round-trips) |
+
+You can buy more bandwidth (upgrade a link), but you can't eliminate latency below the speed of light through fiber — you can only reduce it by moving services closer to users (CDNs, edge nodes, caching).
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 62,
+ "prompt_ms": 1144.4,
+ "prompt_per_token_ms": 18.458,
+ "prompt_per_second": 54.2,
+ "predicted_n": 415,
+ "predicted_ms": 11657.2,
+ "predicted_per_token_ms": 28.09,
+ "predicted_per_second": 35.6,
+ "draft_n": 255,
+ "draft_n_accepted": 206
+}

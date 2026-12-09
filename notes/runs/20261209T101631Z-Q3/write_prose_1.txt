@@ -1,0 +1,70 @@
+run: Q3
+started: 2026-12-09T10:16:31+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256 --prefill 8192
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain how a hash table handles collisions, with one small example. Write the explanation in full. (18ef8e710b43d2fc)
+============================================================
+RESPONSE
+============================================================
+# How a Hash Table Handles Collisions
+
+## What Is a Collision?
+
+A hash table stores key-value pairs in an array. A **hash function** takes a key and converts it into an index that tells the table where to store the corresponding value. A **collision** occurs when two different keys produce the same index. Since this is mathematically inevitable (there are always more possible keys than array slots), every hash table must have a strategy for dealing with it.
+
+The two most common strategies are **chaining** and **open addressing** (which includes methods like linear probing).
+
+---
+
+## Chaining
+
+In chaining, each slot in the array holds a linked list (or another dynamic structure). When a collision occurs, the new key-value pair is simply appended to the list at that slot. Retrieval means hashing to the correct slot, then walking the list to find the matching key.
+
+---
+
+## Open Addressing (Linear Probing)
+
+In open addressing, all entries live directly in the array. When a collision occurs, the table probes the next available slot—usually by moving forward one index at a time, wrapping around to the beginning if it reaches the end.
+
+---
+
+## A Small Example (Linear Probing)
+
+Suppose we have a hash table with **7 slots** (indices 0–6) and the hash function:
+
+```
+hash(key) = key % 7
+```
+
+We insert the keys in this order: **14, 21, 8**
+
+| Step | Key | hash(key) = key % 7 | Slot tried | Result |
+|------|-----|----------------------|------------|--------|
+| 1 | 14 | 14 % 7 = **0** | 0 | Slot 0 is empty → store 14 at index 0 |
+| 2 | 21 | 21 % 7 = **0** | 0 | Slot 0 is occupied (collision!) → probe index 1 → empty → store 21 at index 1 |
+| 3 | 8  | 8 % 7 = **1**  | 1 | Slot 1 is occupied (collision!) → probe index 2 → empty → store 8 at index 2 |
+
+**Final table:**
+
+```
+Index:  0    1    2    
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 59,
+ "prompt_ms": 972.6,
+ "prompt_per_token_ms": 16.485,
+ "prompt_per_second": 60.7,
+ "predicted_n": 500,
+ "predicted_ms": 13251.5,
+ "predicted_per_token_ms": 26.503,
+ "predicted_per_second": 37.7,
+ "draft_n": 342,
+ "draft_n_accepted": 281
+}

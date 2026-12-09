@@ -1,0 +1,66 @@
+run: Q0
+started: 2026-12-09T09:29:00+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --vram-reserve-mib 512 --kv fp16 --spec 2 --max-context 32768
+drafting: drafting=off mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain how a hash table handles collisions, with one small example. Write the explanation in full. (18ef8bd94384032a)
+============================================================
+RESPONSE
+============================================================
+# How a Hash Table Handles Collisions
+
+## The Core Problem
+
+A hash table stores key-value pairs by using a **hash function** to compute an index (a "bucket") into an array where the value should be stored. Ideally, each key maps to a unique bucket. However, because the number of possible keys is usually far larger than the number of available buckets, two different keys can produce the same hash index. This situation is called a **collision**.
+
+## Two Main Strategies for Resolving Collisions
+
+### 1. Chaining
+
+In chaining, each bucket does not hold a single value but instead holds a **linked list** (or another container) of all entries that hash to the same index. When a collision occurs, the new entry is simply appended to the list at that bucket.
+
+- **Lookup:** Compute the hash, go to the bucket, then walk the list comparing keys until you find a match.
+- **Insertion:** Compute the hash, go to the bucket, and append the new key-value pair.
+- **Deletion:** Compute the hash, go to the bucket, find the node, and remove it from the list.
+
+### 2. Open Addressing (Probing)
+
+In open addressing, every slot in the array holds at most one entry. When a collision occurs, the algorithm **probes** for the next available slot according to a sequence:
+
+- **Linear probing:** Check the next slot (index + 1, wrapping around).
+- **Quadratic probing:** Check slots at increasing squared intervals (index + 1², index + 2², …).
+- **Double hashing:** Use a second hash function to determine the step size.
+
+## A Small Example (Chaining)
+
+Suppose we have a hash table with **5 buckets** and the hash function:
+
+```
+hash(key) = key % 5
+```
+
+We insert the following keys in order: **22, 11, 7, 16**
+
+| Step | Key | hash(key) = key % 5 | Bucket State |
+|------|-----|----------------------|--------------|
+| 1 | 22 | 22 % 5 = **2** | Bucket 2 → [22] |
+| 2 | 11 | 11 % 5 = **1** | Bucket 1 → [1
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 59,
+ "prompt_ms": 1048.5,
+ "prompt_per_token_ms": 17.771,
+ "prompt_per_second": 56.3,
+ "predicted_n": 500,
+ "predicted_ms": 15670.9,
+ "predicted_per_token_ms": 31.342,
+ "predicted_per_second": 31.9,
+ "draft_n": 12,
+ "draft_n_accepted": 8
+}

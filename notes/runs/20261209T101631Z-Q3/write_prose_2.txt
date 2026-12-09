@@ -1,0 +1,58 @@
+run: Q3
+started: 2026-12-09T10:16:31+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256 --prefill 8192
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain the difference between latency and bandwidth to a new sysadmin, with one analogy and one concrete number. (18ef8e710b43d2fc)
+============================================================
+RESPONSE
+============================================================
+## Latency vs. Bandwidth
+
+**The Analogy: A Highway**
+
+- **Bandwidth** is the *number of lanes* on a highway. More lanes = more cars can travel at once.
+- **Latency** is the *time it takes a single car to get from point A to point B*. It's how long the trip takes, regardless of how many lanes exist.
+
+A highway can have 10 lanes (high bandwidth) but still take 2 hours to reach your destination because the distance is 500 miles (high latency). Conversely, a single-lane dirt road right out your front door (low bandwidth) gets you to the corner store in 30 seconds (low latency).
+
+---
+
+**The Concrete Number**
+
+Imagine a server in New York talking to one in London:
+
+| Metric | Value | Meaning |
+|---|---|---|
+| **Bandwidth** | 1 Gbps | You *could* push 1 gigabit per second through the pipe |
+| **Latency** | ~80 ms | Every single request takes at least 80 milliseconds to make the round trip |
+
+This matters in practice: even with that massive 1 Gbps pipe, if your application makes 100 sequential round-trip calls to that server, you're looking at **at least 8 seconds** of pure waiting — bandwidth is irrelevant because nothing else can happen until each response comes back.
+
+---
+
+**The sysadmin takeaway:**
+
+- **High bandwidth, high latency** → great for bulk transfers (backing up a database), terrible for interactive apps.
+- **Low bandwidth, low latency** → fine for things like DNS queries or SSH sessions where you send small amounts of data but need quick responses.
+
+When troubleshooting, ask yourself: *"Is the pipe too narrow, or is the trip too slow?"* That question alone will point you in the right direction.
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 61,
+ "prompt_ms": 1037.8,
+ "prompt_per_token_ms": 17.013,
+ "prompt_per_second": 58.8,
+ "predicted_n": 404,
+ "predicted_ms": 11254.5,
+ "predicted_per_token_ms": 27.858,
+ "predicted_per_second": 35.9,
+ "draft_n": 254,
+ "draft_n_accepted": 199
+}

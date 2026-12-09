@@ -1,0 +1,112 @@
+run: Q0
+started: 2026-12-09T09:34:29+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --vram-reserve-mib 512 --kv fp16 --spec 2 --max-context 32768
+drafting: drafting=off mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Write a Python function that reverses a singly linked list. Include the Node class and a short example. (18ef8c25b6c58b64)
+============================================================
+RESPONSE
+============================================================
+# Reversing a Singly Linked List in Python
+
+## Implementation
+
+```python
+class Node:
+    """A single node in a singly linked list."""
+    def __init__(self, data):
+        self.data = data
+        self.next = None
+
+
+def reverse_list(head):
+    """
+    Reverses a singly linked list in-place.
+
+    Args:
+        head: The head node of the linked list.
+
+    Returns:
+        The new head node (formerly the tail).
+    """
+    prev = None
+    current = head
+
+    while current is not None:
+        next_node = current.next   # 1. Save the next node
+        current.next = prev        # 2. Reverse the pointer
+        prev = current             # 3. Move prev forward
+        current = next_node        # 4. Move current forward
+
+    return prev  # prev is now the new head
+
+
+# ---------- Helper to build & print a list ----------
+
+def build_list(values):
+    """Create a linked list from a list of values."""
+    if not values:
+        return None
+    head = Node(values[0])
+    current = head
+    for val in values[1:]:
+        current.next = Node(val)
+        current = current.next
+    return head
+
+
+def print_list(head):
+    """Print the linked list in order."""
+    nodes = []
+    current = head
+    while current:
+        nodes.append(str(current.data))
+        current = current.next
+    print(" -> ".join(nodes) + " -> None")
+
+
+# ---------- Example Usage ----------
+
+if __name__ == "__main__":
+    # Build: 1 -> 2 -> 3 -> 4 -> 5 -> None
+    head = build_list([1, 2, 3, 4, 5])
+
+    print("Original:", end=" ")
+    print_list(head)
+
+    # Reverse
+    head = reverse_list(head)
+
+    print("Reversed:", end=" ")
+    print_list(head)
+```
+
+## Output
+
+```
+Original: 1 -> 2 -> 3 -> 4 -> 5 -> None
+Reversed: 5 -> 4 -> 3 -> 2 -> 1 -> None
+```
+
+## How It Works (Step-by-Step)
+
+```
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 61,
+ "prompt_ms": 1082.1,
+ "prompt_per_token_ms": 17.739,
+ "prompt_per_second": 56.4,
+ "predicted_n": 500,
+ "predicted_ms": 15357.9,
+ "predicted_per_token_ms": 30.716,
+ "predicted_per_second": 32.6,
+ "draft_n": 20,
+ "draft_n_accepted": 14
+}

@@ -1,0 +1,73 @@
+run: Q3
+started: 2026-12-09T10:17:45+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256 --prefill 8192
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain how a hash table handles collisions, with one small example. Write the explanation in full. (18ef8e823b570c03)
+============================================================
+RESPONSE
+============================================================
+# How a Hash Table Handles Collisions
+
+## What Is a Collision?
+
+A hash table stores key-value pairs in an array. A **hash function** converts a key into an index that tells the table where to store the corresponding value. A **collision** occurs when two different keys produce the same index. Since this is mathematically inevitable (there are infinitely many possible keys but only a finite number of slots), every hash table must have a strategy for dealing with it.
+
+The two most common strategies are **chaining** and **open addressing** (which includes probing methods like linear probing).
+
+---
+
+## Chaining
+
+In chaining, each slot in the array holds not a single value but a linked list (or another dynamic structure). When a collision occurs, the new key-value pair is simply appended to the list at that slot.
+
+**Example:**
+
+Suppose we have a hash table of size 5 and a hash function defined as:
+
+> `hash(key) = key % 5`
+
+We insert the following keys in order: **12, 22, 7**
+
+1. **Insert 12** → `12 % 5 = 2` → placed at index 2.
+2. **Insert 22** → `22 % 5 = 2` → collision! 22 is appended to the chain at index 2.
+3. **Insert 7** → `7 % 5 = 2` → collision again! 7 is appended to the chain at index 2.
+
+The table now looks like this:
+
+```
+Index 0: (empty)
+Index 1: (empty)
+Index 2: [12] → [22] → [7]
+Index 3: (empty)
+Index 4: (empty)
+```
+
+To find the value for key 22, the table computes `22 % 5 = 2`, then walks the chain at index 2 until it finds 22.
+
+---
+
+## Open Addressing (Linear Probing)
+
+In open addressing, every slot holds exactly one key-value pair. When a collision occurs, the table probes subsequent slots (wrapping around to the beginning if necessary) until it finds an empty one.
+
+**Same example, same hash function (`key % 5`), same insertion order: 12
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 60,
+ "prompt_ms": 975.0,
+ "prompt_per_token_ms": 16.25,
+ "prompt_per_second": 61.5,
+ "predicted_n": 500,
+ "predicted_ms": 13213.2,
+ "predicted_per_token_ms": 26.426,
+ "predicted_per_second": 37.8,
+ "draft_n": 341,
+ "draft_n_accepted": 284
+}

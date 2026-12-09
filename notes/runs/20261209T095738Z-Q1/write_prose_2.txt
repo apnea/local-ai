@@ -1,0 +1,59 @@
+run: Q1
+started: 2026-12-09T09:57:38+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --kv fp16 --spec 2 --max-context 32768 --vram-reserve-mib 256
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain the difference between latency and bandwidth to a new sysadmin, with one analogy and one concrete number. (18ef8d6938ee5d56)
+============================================================
+RESPONSE
+============================================================
+# Latency vs. Bandwidth
+
+## The Analogy: A Highway
+
+Think of a **highway** connecting two cities.
+
+- **Bandwidth** is the **number of lanes**. A 10-lane highway can move a massive *volume* of cars at once. A single-lane road cannot — no matter how fast each car goes.
+- **Latency** is the **travel time** for a single car to get from point A to point B. Even on a 10-lane highway, if the cities are 500 miles apart, that first car still takes hours to arrive.
+
+The key insight: **you can have huge bandwidth with high latency** (lots of lanes, but a long distance) or **low bandwidth with low latency** (one lane, but right around the corner). They are independent properties.
+
+---
+
+## Concrete Numbers
+
+| | **Local LAN** | **Satellite (Geostationary)** |
+|---|---|---|
+| **Bandwidth** | 1 Gbps (1,000 Mbps) | 50 Mbps |
+| **Latency** | ~0.5 ms | ~600 ms |
+
+A 1 Gbps LAN link can push a **1 GB file** in roughly **8 seconds**.
+A 50 Mbps satellite link could theoretically push that same file in ~160 seconds — but the **600 ms round-trip latency** means interactive tasks (like SSH commands or DNS lookups) feel sluggish, because every request-response cycle has a half-second pause baked in.
+
+---
+
+## Why This Matters for a Sysadmin
+
+- **Bandwidth problems** show up as slow *transfers* — large file copies, video streams buffering, backups taking too long.
+- **Latency problems** show up as slow *interactions* — SSH feels laggy, web pages take ages to start loading, database queries pile up because each round-trip is expensive.
+
+A common mistake is buying more bandwidth to fix a latency problem. It won't help — you need to reduce the *distance* (geographically or logically), use caching, or optimize the protocol instead.
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 61,
+ "prompt_ms": 1157.4,
+ "prompt_per_token_ms": 18.974,
+ "prompt_per_second": 52.7,
+ "predicted_n": 460,
+ "predicted_ms": 13321.3,
+ "predicted_per_token_ms": 28.959,
+ "predicted_per_second": 34.5,
+ "draft_n": 297,
+ "draft_n_accepted": 234
+}

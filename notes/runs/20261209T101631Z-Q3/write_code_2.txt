@@ -1,0 +1,89 @@
+run: Q3
+started: 2026-12-09T10:16:31+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256 --prefill 8192
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Write a Python function that parses an ISO date string and returns the weekday, with input validation and a short example. (18ef8e710b43d2fc)
+============================================================
+RESPONSE
+============================================================
+# Parsing an ISO Date String to Weekday
+
+## Implementation
+
+```python
+from datetime import datetime
+
+
+def get_weekday(iso_date_string: str) -> str:
+    """
+    Parses an ISO 8601 date string (YYYY-MM-DD) and returns the weekday name.
+
+    Args:
+        iso_date_string: A date string in 'YYYY-MM-DD' format.
+
+    Returns:
+        The full weekday name (e.g., 'Monday').
+
+    Raises:
+        ValueError: If the input is not a valid ISO date string.
+        TypeError: If the input is not a string.
+    """
+    # --- Input validation ---
+    if not isinstance(iso_date_string, str):
+        raise TypeError(f"Expected a string, got {type(iso_date_string).__name__}")
+
+    if not iso_date_string.strip():
+        raise ValueError("Input string is empty or whitespace-only.")
+
+    # --- Parse the date ---
+    try:
+        parsed_date = datetime.strptime(iso_date_string.strip(), "%Y-%m-%d")
+    except ValueError:
+        raise ValueError(
+            f"Invalid ISO date format: '{iso_date_string}'. "
+            "Expected format: YYYY-MM-DD (e.g., '2024-11-15')."
+        )
+
+    # --- Return the weekday ---
+    return parsed_date.strftime("%A")
+
+
+# --------------- Example usage ---------------
+if __name__ == "__main__":
+    # Valid cases
+    print(get_weekday("2024-11-15"))   # → Friday
+    print(get_weekday("2025-01-01"))   # → Wednesday
+
+    # Invalid cases (uncomment to see errors)
+    # print(get_weekday("not-a-date"))       # ValueError
+    # print(get_weekday("15/11/2024"))       # ValueError (wrong format)
+    # print(get_weekday(20241115))           # TypeError
+    # print(get_weekday(""))                 # ValueError
+```
+
+## How It Works
+
+| Step | Detail |
+|------|--------|
+| **Type check** | Ensures the argument is actually a `str` — catches accidental `int`, `None`, etc. |
+| **Empty
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 62,
+ "prompt_ms": 1009.4,
+ "prompt_per_token_ms": 16.281,
+ "prompt_per_second": 61.4,
+ "predicted_n": 500,
+ "predicted_ms": 12413.0,
+ "predicted_per_token_ms": 24.826,
+ "predicted_per_second": 40.3,
+ "draft_n": 339,
+ "draft_n_accepted": 296
+}

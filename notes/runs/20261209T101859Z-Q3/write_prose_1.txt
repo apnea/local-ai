@@ -1,0 +1,73 @@
+run: Q3
+started: 2026-12-09T10:18:59+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256 --prefill 8192
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain how a hash table handles collisions, with one small example. Write the explanation in full. (18ef8e93608b8730)
+============================================================
+RESPONSE
+============================================================
+# How a Hash Table Handles Collisions
+
+## What Is a Collision?
+
+A hash table stores key-value pairs by using a **hash function** to compute an index (a "bucket") in an underlying array where the value should be placed. A **collision** occurs when two different keys produce the same index. Since this is mathematically inevitable (the number of possible keys far exceeds the number of buckets), hash tables must employ strategies to resolve these conflicts.
+
+---
+
+## The Two Main Strategies
+
+### 1. Chaining (Separate Chaining)
+
+Each bucket does not hold a single value but instead holds a **linked list** (or another dynamic structure) of all key-value pairs that hash to that bucket.
+
+- **Insertion:** Compute the bucket index, then append the new entry to the list at that bucket.
+- **Lookup:** Compute the bucket index, then traverse the list at that bucket, comparing keys until a match is found (or the list ends).
+- **Deletion:** Compute the bucket index, find the entry in the list, and remove it.
+
+**Advantage:** Simple to implement; the table never becomes "full" in the traditional sense—performance degrades gracefully as the load factor increases.
+
+### 2. Open Addressing (Probing)
+
+Each bucket holds exactly one entry. When a collision occurs, the algorithm **probes** for the next available bucket according to a sequence:
+
+| Probing Method | Sequence |
+|---|---|
+| Linear probing | index + 1, index + 2, index + 3, … (wrapping around) |
+| Quadratic probing | index + 1², index + 2², index + 3², … |
+| Double hashing | index + 1·h₂(key), index + 2·h₂(key), … |
+
+**Advantage:** Better cache locality (all data lives in one array). **Disadvantage:** Performance degrades sharply as the table fills up, requiring periodic resizing.
+
+---
+
+## A Small Worked Example (Chaining)
+
+Suppose we have a hash table with **5 buckets** and the hash function:
+
+```
+hash(key) = key mod 5
+```
+
+We insert the following keys in order: **22, 9, 17, 12**
+
+| Step | Key | hash(key
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 60,
+ "prompt_ms": 972.9,
+ "prompt_per_token_ms": 16.215,
+ "prompt_per_second": 61.7,
+ "predicted_n": 500,
+ "predicted_ms": 13288.6,
+ "predicted_per_token_ms": 26.577,
+ "predicted_per_second": 37.6,
+ "draft_n": 331,
+ "draft_n_accepted": 273
+}

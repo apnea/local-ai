@@ -1,0 +1,63 @@
+run: Q0
+started: 2026-12-09T09:27:10+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --vram-reserve-mib 512 --kv fp16 --spec 2 --max-context 32768
+drafting: drafting=off mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain the difference between latency and bandwidth to a new sysadmin, with one analogy and one concrete number. (18ef8bbf8ec26960)
+============================================================
+RESPONSE
+============================================================
+# Latency vs. Bandwidth
+
+## The Analogy: A Highway
+
+Think of a **highway** connecting two cities.
+
+- **Bandwidth** is the **number of lanes**. A 10-lane highway can move a massive *volume* of cars at once. A single-lane road cannot, no matter how fast each car goes.
+- **Latency** is the **travel time** for a single car to get from point A to point B. Even on a 10-lane highway, if the cities are 500 miles apart, that one car still takes hours to arrive.
+
+The key insight: **you can have huge bandwidth and still suffer from high latency** (many lanes, but a long distance), and you can have low bandwidth with low latency (one lane, but the cities are next door to each other).
+
+---
+
+## Concrete Numbers
+
+| Metric | Typical Home Connection | Typical Data-Center Link |
+|---|---|---|
+| **Bandwidth** | 100 Mbps | 10 Gbps |
+| **Latency** | ~20 ms (to nearest server) | ~0.5 ms (within the rack) |
+
+**What this means in practice:**
+
+- **Downloading a large file** is mostly limited by **bandwidth**. Pulling a 1 GB file over a 100 Mbps link takes roughly **80 seconds**, no matter how low the latency is.
+- **Loading a web page with 50 small resources** is mostly limited by **latency**. Each request/response round-trip adds ~20 ms, so 50 sequential round-trips add **a full second** of delay — even though the pipe is wide enough to handle the data instantly.
+
+---
+
+## Why This Matters for a Sysadmin
+
+| Problem | Likely culprit | Fix direction |
+|---|---|---|
+| "Downloads are slow" | Bandwidth | Upgrade link, add CDN, compress payloads |
+| "App feels sluggish / lots of round-trips" | Latency | Reduce hops, add caching, use connection pooling, move services closer to users |
+
+**One sentence to remember:** Bandwidth is *how much* you can move; latency is *how long* it takes to move the first byte.
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 60,
+ "prompt_ms": 1016.9,
+ "prompt_per_token_ms": 16.948,
+ "prompt_per_second": 59.0,
+ "predicted_n": 487,
+ "predicted_ms": 15358.2,
+ "predicted_per_token_ms": 31.536,
+ "predicted_per_second": 31.7,
+ "draft_n": 10,
+ "draft_n_accepted": 5
+}

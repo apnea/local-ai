@@ -1,0 +1,73 @@
+run: Q1
+started: 2026-12-09T09:57:38+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --kv fp16 --spec 2 --max-context 32768 --vram-reserve-mib 256
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain how a hash table handles collisions, with one small example. Write the explanation in full. (18ef8d6938ee5d56)
+============================================================
+RESPONSE
+============================================================
+# How a Hash Table Handles Collisions
+
+## The Core Problem
+
+A hash table stores key-value pairs in an array. When you want to insert or retrieve a value, a **hash function** takes the key and computes an index into that array. Ideally, every key maps to a unique slot. But because there are usually far more possible keys than array slots, two different keys can produce the same index. This is called a **collision**.
+
+## Two Main Strategies
+
+### 1. Chaining
+
+Each slot in the array holds a pointer to a linked list (or another dynamic structure). When a collision occurs, the new key-value pair is simply **appended to the list** at that slot.
+
+- **Insertion:** Compute the index, add the new entry to the list at that index.
+- **Lookup:** Compute the index, then walk the list comparing keys until you find a match (or exhaust the list).
+- **Deletion:** Compute the index, find the node, remove it from the list.
+
+**Advantage:** Simple to implement; the table never truly "fills up" — the lists just grow longer.
+
+**Disadvantage:** If the hash function is poor or the table becomes overloaded, lists grow long and performance degrades toward O(n) per operation.
+
+### 2. Open Addressing (Probing)
+
+Every slot holds exactly one key-value pair. When a collision occurs, the table **probes** for the next available slot using a systematic sequence:
+
+| Probing Method | How It Works |
+|---|---|
+| Linear probing | Check index +1, +2, +3, … (wrapping around) |
+| Quadratic probing | Check index +1², +2², +3², … |
+| Double hashing | Use a second hash function to determine the step size |
+
+**Advantage:** Better cache locality; no extra memory for pointers.
+
+**Disadvantage:** Clustering can occur (especially with linear probing), and the table must be resized before it becomes too full (load factor typically kept below ~0.7).
+
+---
+
+## A Small Example (Chaining)
+
+Suppose we have a hash table with **5 slots** and the hash function:
+
+```
+hash(key) = key % 5
+```
+
+We insert the keys: **7, 12, 3, 1
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 59,
+ "prompt_ms": 1010.1,
+ "prompt_per_token_ms": 17.12,
+ "prompt_per_second": 58.4,
+ "predicted_n": 500,
+ "predicted_ms": 14197.4,
+ "predicted_per_token_ms": 28.395,
+ "predicted_per_second": 35.2,
+ "draft_n": 333,
+ "draft_n_accepted": 269
+}

@@ -1,0 +1,70 @@
+run: Q0
+started: 2026-12-09T09:34:29+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --vram-reserve-mib 512 --kv fp16 --spec 2 --max-context 32768
+drafting: drafting=off mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain how a hash table handles collisions, with one small example. Write the explanation in full. (18ef8c25b6c58b64)
+============================================================
+RESPONSE
+============================================================
+# How a Hash Table Handles Collisions
+
+## The Core Problem
+
+A hash table stores key-value pairs in an array. When you want to insert or retrieve a value, a **hash function** takes the key and converts it into an index that points to a specific slot in the array. Ideally, every key maps to a unique slot. But this is impossible to guarantee, especially as the table fills up. When two different keys produce the same index, a **collision** occurs.
+
+There are two primary strategies for resolving collisions: **chaining** and **open addressing** (which includes several sub-methods).
+
+---
+
+## Strategy 1: Chaining (Separate Chaining)
+
+In chaining, each slot in the array does not hold a single key-value pair. Instead, it holds a **linked list** (or another dynamic structure) of all entries that hashed to that slot.
+
+**How it works:**
+
+1. The hash function computes an index for the incoming key.
+2. If the slot is empty, the new entry is placed there.
+3. If the slot already contains entries, the new entry is appended to the linked list at that slot.
+4. During a lookup, the hash function finds the slot, and then the list is traversed linearly until the correct key is found.
+
+**Example:**
+
+Suppose we have a hash table with 5 slots and a simple hash function: `hash(key) = key % 5`.
+
+We insert the keys: **7, 12, 3**
+
+- `hash(7) = 7 % 5 = 2` → Slot 2 is empty → place 7 there.
+- `hash(12) = 12 % 5 = 2` → Slot 2 already has 7 → **collision!** Append 12 to the chain at slot 2.
+- `hash(3) = 3 % 5 = 3` → Slot 3 is empty → place 3 there.
+
+The table now looks like:
+
+```
+Slot 0: (empty)
+Slot 1: (empty)
+Slot 2: [7] → [12]
+Slot 3: [3]
+Slot 4: (empty)
+```
+
+To look up the key **12**, we compute `12 % 5 = 2`, go
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 60,
+ "prompt_ms": 946.1,
+ "prompt_per_token_ms": 15.768,
+ "prompt_per_second": 63.4,
+ "predicted_n": 500,
+ "predicted_ms": 15752.0,
+ "predicted_per_token_ms": 31.504,
+ "predicted_per_second": 31.7,
+ "draft_n": 10,
+ "draft_n_accepted": 7
+}

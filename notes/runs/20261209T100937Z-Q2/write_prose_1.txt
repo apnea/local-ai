@@ -1,0 +1,63 @@
+run: Q2
+started: 2026-12-09T10:09:37+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain how a hash table handles collisions, with one small example. Write the explanation in full. (18ef8e10a8001179)
+============================================================
+RESPONSE
+============================================================
+# How a Hash Table Handles Collisions
+
+## What Is a Collision?
+
+A hash table stores key-value pairs by using a **hash function** to compute an index (a "slot" or "bucket") in an array where the value should be placed. A **collision** occurs when two different keys produce the same index. For example, if the hash function maps both `"cat"` and `"dog"` to slot 3, a collision has happened. Since a single slot cannot hold two unrelated values at the same primary position, the hash table must use a strategy to resolve the conflict.
+
+## The Two Main Strategies
+
+### 1. Chaining
+
+In chaining, each slot in the array actually holds a **linked list** (or another container). When a collision occurs, the new key-value pair is simply appended to the list at that slot. To retrieve a value, the table hashes the key to find the slot, then walks through the linked list comparing keys until it finds a match.
+
+### 2. Open Addressing (Probing)
+
+In open addressing, every slot holds exactly one key-value pair. When a collision occurs, the table **probes** for the next available slot using a systematic sequence. Common probing methods include:
+
+- **Linear probing** — check the next slot, then the next, and so on (wrapping around to the beginning if needed).
+- **Quadratic probing** — check the next slot, skip one, check the next, skip two, etc.
+- **Double hashing** — use a second hash function to determine the step size between probes.
+
+## A Small Example (Linear Probing)
+
+Suppose we have a hash table with **5 slots** (indices 0–4) and a simple hash function:
+
+```
+hash(key) = sum of ASCII values of characters % 5
+```
+
+We insert three keys in order:
+
+| Key | Hash Calculation | Raw Hash | Slot (hash % 5) |
+|-----|-----------------|----------|-----------------|
+| `"BC"` | 66 + 67 = 133 | 133 | 133 % 5 = **3** |
+| `"AD"` | 65 + 68 = 133 | 133 | 133 % 5 = **3** |
+| `"GH"` | 
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 60,
+ "prompt_ms": 1090.1,
+ "prompt_per_token_ms": 18.168,
+ "prompt_per_second": 55.0,
+ "predicted_n": 500,
+ "predicted_ms": 13510.3,
+ "predicted_per_token_ms": 27.021,
+ "predicted_per_second": 37.0,
+ "draft_n": 333,
+ "draft_n_accepted": 273
+}

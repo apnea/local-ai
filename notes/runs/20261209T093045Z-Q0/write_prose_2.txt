@@ -1,0 +1,59 @@
+run: Q0
+started: 2026-12-09T09:30:45+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --vram-reserve-mib 512 --kv fp16 --spec 2 --max-context 32768
+drafting: drafting=off mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain the difference between latency and bandwidth to a new sysadmin, with one analogy and one concrete number. (18ef8bf1adcfc940)
+============================================================
+RESPONSE
+============================================================
+# Latency vs. Bandwidth
+
+## The Analogy: A Water Pipe
+
+Think of a **highway**:
+
+- **Bandwidth** is the **number of lanes**. More lanes = more cars can travel at the same time.
+- **Latency** is the **time it takes a single car to get from point A to point B**. Even on a 20-lane highway, if the exit is 50 miles away, that one car still takes a while.
+
+A pipe works the same way: bandwidth is the pipe's **width** (how much water flows at once), latency is how long it takes the **first drop** to travel from one end to the other.
+
+## The Concrete Number
+
+Imagine two connections:
+
+| | Connection A | Connection B |
+|---|---|---|
+| **Bandwidth** | 1 Gbps | 10 Mbps |
+| **Latency** | 200 ms | 5 ms |
+
+- **Connection A** can transfer a large file *fast* once the transfer starts (wide pipe), but every request takes a long time to get a response (slow round trip).
+- **Connection B** responds almost instantly (low latency), but can only move a small amount of data at a time (narrow pipe).
+
+## Why This Matters for a Sysadmin
+
+Different problems need different fixes:
+
+- **Slow web page loads for many small requests** (e.g., API calls, SSH sessions) → **latency** is your problem. Fix with CDN, caching, or geographically closer servers.
+- **Slow large file transfers** (e.g., backups, video streaming) → **bandwidth** is your problem. Fix with a faster link or compression.
+
+> **Key takeaway:** You can't always trade one for the other. Buying more bandwidth won't reduce latency, and lowering latency won't increase bandwidth. You have to diagnose *which* one is actually hurting you.
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 58,
+ "prompt_ms": 1023.6,
+ "prompt_per_token_ms": 17.648,
+ "prompt_per_second": 56.7,
+ "predicted_n": 413,
+ "predicted_ms": 12845.7,
+ "predicted_per_token_ms": 31.103,
+ "predicted_per_second": 32.2,
+ "draft_n": 2,
+ "draft_n_accepted": 1
+}

@@ -1,0 +1,102 @@
+run: Q2
+started: 2026-12-09T10:06:46+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Write a Python function that reverses a singly linked list. Include the Node class and a short example. (18ef8de8b139ba7f)
+============================================================
+RESPONSE
+============================================================
+# Reversing a Singly Linked List in Python
+
+## Node Class and Reverse Function
+
+```python
+class Node:
+    """A single node in a singly linked list."""
+    def __init__(self, data):
+        self.data = data
+        self.next = None
+
+
+def reverse_list(head):
+    """
+    Reverses a singly linked list in-place.
+
+    Args:
+        head: The head node of the linked list.
+
+    Returns:
+        The new head node (formerly the tail).
+    """
+    prev = None
+    current = head
+
+    while current is not None:
+        next_node = current.next   # 1. Store the next node
+        current.next = prev        # 2. Reverse the pointer
+        prev = current             # 3. Move prev forward
+        current = next_node        # 4. Move current forward
+
+    return prev  # prev is now the new head
+```
+
+## How It Works (Step-by-Step Visualization)
+
+```
+Initial:  1 -> 2 -> 3 -> 4 -> 5 -> None
+
+Step 1:   prev=None  current=[1]
+          next_node=[2]
+          [1].next = None
+          prev=[1]  current=[2]
+
+Step 2:   prev=[1]->None  current=[2]
+          next_node=[3]
+          [2].next = [1]
+          prev=[2]->[1]  current=[3]
+
+Step 3:   prev=[2]->[1]->None  current=[3]
+          next_node=[4]
+          [3].next = [2]
+          prev=[3]->[2]->[1]  current=[4]
+
+...and so on until current is None.
+
+Final:    5 -> 4 -> 3 -> 2 -> 1 -> None
+```
+
+## Example Usage
+
+```python
+def print_list(head):
+    """Helper to print the linked list."""
+    nodes = []
+    current = head
+    while current:
+        nodes.append(str(current.data))
+        current = current.next
+    print(" -> ".join(nodes) + " -> None")
+
+
+# Build a linked list: 1 -> 2 -> 3 -> 4 -> 5
+head = Node(
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 59,
+ "prompt_ms": 1166.6,
+ "prompt_per_token_ms": 19.773,
+ "prompt_per_second": 50.6,
+ "predicted_n": 500,
+ "predicted_ms": 13913.7,
+ "predicted_per_token_ms": 27.827,
+ "predicted_per_second": 35.9,
+ "draft_n": 352,
+ "draft_n_accepted": 292
+}

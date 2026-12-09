@@ -1,0 +1,66 @@
+run: Q2
+started: 2026-12-09T10:06:46+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain how a hash table handles collisions, with one small example. Write the explanation in full. (18ef8de8b139ba7f)
+============================================================
+RESPONSE
+============================================================
+# How a Hash Table Handles Collisions
+
+## The Core Problem
+
+A hash table stores key-value pairs in an array. A **hash function** converts a key into an index that tells the table where to store the corresponding value. Ideally, each key maps to a unique slot. But because the number of possible keys is usually far larger than the number of available slots, two different keys can sometimes produce the same index. This is called a **collision**, and it must be resolved so that no data is lost.
+
+There are two broad families of collision-resolution strategies: **chaining** and **open addressing**.
+
+---
+
+## Chaining
+
+In chaining, each slot in the array holds a pointer to a linked list (or another dynamic structure) of entries. When a collision occurs, the new key-value pair is simply appended to the list at that slot. Retrieval means hashing the key to find the slot, then walking the list to find the matching key.
+
+**Example:** Suppose we have a hash table with 3 slots and the hash function `h(key) = key % 3`.
+
+1. Insert `"cat"` → `h("cat") = 3 % 3 = 0` → slot 0 stores `("cat", 1)`.
+2. Insert `"dog"` → `h("dog") = 4 % 3 = 1` → slot 1 stores `("dog", 2)`.
+3. Insert `"bird"` → `h("bird") = 7 % 3 = 1` → **collision!** Slot 1 already holds `("dog", 2)`.
+
+With chaining, slot 1 now holds a small list:
+
+```
+Slot 0: ("cat", 1)
+Slot 1: ("dog", 2) → ("bird", 3)
+Slot 2: (empty)
+```
+
+Both entries are preserved. To look up `"bird"`, we hash to slot 1, then traverse the list until we find the key `"bird"`.
+
+---
+
+## Open Addressing
+
+In open addressing, every entry lives directly in the array itself—no linked lists. When a collision occurs, the algorithm probes for the next available slot according to a fixed sequence. Common probing strategies include:
+
+- **Linear probing:** check the next slot, then the one after that, wrapping around to index 0 if needed.
+-
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 58,
+ "prompt_ms": 997.7,
+ "prompt_per_token_ms": 17.202,
+ "prompt_per_second": 58.1,
+ "predicted_n": 500,
+ "predicted_ms": 14776.2,
+ "predicted_per_token_ms": 29.552,
+ "predicted_per_second": 33.8,
+ "draft_n": 341,
+ "draft_n_accepted": 275
+}

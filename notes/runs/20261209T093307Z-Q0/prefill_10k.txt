@@ -1,0 +1,67 @@
+run: Q0
+started: 2026-12-09T09:33:08+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --vram-reserve-mib 512 --kv fp16 --spec 2 --max-context 32768
+drafting: drafting=off mtp=None
+temperature: 0  max_tokens: 16  thinking: off
+============================================================
+PROMPT
+============================================================
+[read 18ef8c12c8e3ffc7] Summarize the structure of these records.
+
+record000001: alpha beta gamma delta epsilon zeta eta theta.
+record000002: alpha beta gamma delta epsilon zeta eta theta.
+record000003: alpha beta gamma delta epsilon zeta eta theta.
+record000004: alpha beta gamma delta epsilon zeta eta theta.
+record000005: alpha beta gamma delta epsilon zeta eta theta.
+record000006: alpha beta gamma delta epsilon zeta eta theta.
+record000007: alpha beta gamma delta epsilon zeta eta theta.
+record000008: alpha beta gamma delta epsilon zeta eta theta.
+record000009: alpha beta gamma delta epsilon zeta eta theta.
+record000010: alpha beta gamma delta epsilon zeta eta theta.
+record000011: alpha beta gamma delta epsilon zeta eta theta.
+record000012: alpha beta gamma delta epsilon zeta eta theta.
+record000013: alpha beta gamma delta epsilon zeta eta theta.
+record000014: alpha beta gamma delta epsilon zeta eta theta.
+record000015: alpha beta gamma delta epsilon zeta eta theta.
+record000016: alpha beta gamma delta epsilon zeta eta theta.
+record000017: alpha beta gamma delta epsilon zeta eta theta.
+record000018: alpha beta gamma delta epsilon zeta eta theta.
+record000019: alpha beta gamma delta epsilon zeta eta theta.
+record000020: alpha beta gamma delta epsilon zeta eta theta.
+record000021: alpha beta gamma delta epsilon zeta eta theta.
+record000022: alpha beta gamma delta epsilon zeta eta theta.
+record000023: alpha beta gamma delta epsilon zeta eta theta.
+record000024: alpha beta gamma delta epsilon zeta eta theta.
+record000025: alpha beta gamma delta epsilon zeta eta theta.
+record000026: alpha beta gamma delta epsilon zeta eta theta.
+record000027: alpha beta gamma delta epsilon zeta eta theta.
+record000028: alpha beta gamma delta epsilon zeta eta theta.
+record000029: alpha beta gamma delta epsilon zeta eta theta.
+record000030: alpha beta gamma delta epsilon zeta eta theta.
+record000031: alpha beta gamma delta epsilon zeta eta theta.
+record000032: alpha beta gamma delta epsil
+...[truncated dump]
+============================================================
+RESPONSE
+============================================================
+# Summary of Record Structure
+
+## Format
+
+Each record follows a consistent structure:
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 10024,
+ "prompt_ms": 18811.1,
+ "prompt_per_token_ms": 1.877,
+ "prompt_per_second": 532.9,
+ "predicted_n": 16,
+ "predicted_ms": 527.9,
+ "predicted_per_token_ms": 32.994,
+ "predicted_per_second": 30.3,
+ "draft_n": 0,
+ "draft_n_accepted": 0
+}

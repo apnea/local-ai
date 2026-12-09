@@ -1,0 +1,53 @@
+run: Q0
+started: 2026-12-09T09:27:10+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --vram-reserve-mib 512 --kv fp16 --spec 2 --max-context 32768
+drafting: drafting=off mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain how a hash table handles collisions, with one small example. Write the explanation in full. (18ef8bbf8ec26960)
+============================================================
+RESPONSE
+============================================================
+# How a Hash Table Handles Collisions
+
+## The Core Problem
+
+A hash table stores key-value pairs in an array. When you want to insert or retrieve a value, a **hash function** takes the key and computes an index into that array. Ideally, every key maps to a unique slot. But because the number of possible keys is usually far larger than the number of available slots, two different keys can produce the same index. This is called a **collision**, and it is unavoidable. Without a strategy for dealing with collisions, one key would silently overwrite another, and data would be lost.
+
+There are two major families of collision-resolution techniques: **chaining** and **open addressing**. Each works differently, but both guarantee that every key can still be found even when collisions occur.
+
+---
+
+## Chaining
+
+In chaining, each slot in the array does not hold a single value. Instead, it holds a reference to a linked list (or another dynamic structure) of all the entries that hashed to that slot. When a collision occurs, the new entry is simply appended to the list at that index.
+
+**Retrieval** works by hashing the key to find the correct slot, then walking through the linked list at that slot and comparing keys until a match is found.
+
+**Example:** Suppose we have a hash table with 4 slots and a simple hash function `hash(key) = key % 4`.
+
+1. Insert `"apple"` → `hash("apple") = 7 % 4 = 3` → slot 3 is empty, so we place it there.
+2. Insert `"grape"` → `hash("grape") = 5 % 4 = 1` → slot 1 is empty, so we place it there.
+3. Insert `"melon"` → `hash("melon") = 6 % 4 = 2` → slot 2 is empty, so we place it there.
+4. Insert `"peach"` → `hash("peach") = 8 % 4 = 0` → slot 0 is empty, so we place it there.
+5. Insert `"blueberry"` → `hash("blueberry") = 12 % 4 = 0` → slot 0 already holds `"peach"`. **Collision!** We append `"blueberry"` to the chain at slot 0.
+
+The table now looks like this:
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 58,
+ "prompt_ms": 959.0,
+ "prompt_per_token_ms": 16.534,
+ "prompt_per_second": 60.5,
+ "predicted_n": 500,
+ "predicted_ms": 16179.0,
+ "predicted_per_token_ms": 32.358,
+ "predicted_per_second": 30.9,
+ "draft_n": 23,
+ "draft_n_accepted": 14
+}

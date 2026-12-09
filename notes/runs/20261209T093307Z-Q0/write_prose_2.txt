@@ -1,0 +1,55 @@
+run: Q0
+started: 2026-12-09T09:33:08+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --vram-reserve-mib 512 --kv fp16 --spec 2 --max-context 32768
+drafting: drafting=off mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain the difference between latency and bandwidth to a new sysadmin, with one analogy and one concrete number. (18ef8c12c8e3ffc7)
+============================================================
+RESPONSE
+============================================================
+## Latency vs. Bandwidth
+
+**Analogy: A highway**
+
+- **Bandwidth** is the *number of lanes* on a highway. More lanes = more cars can travel simultaneously.
+- **Latency** is the *time it takes a single car* to get from point A to point B. It's about how fast one unit makes the trip, regardless of how many lanes exist.
+
+A highway can have 10 lanes (huge bandwidth) but still take 2 hours to drive across (high latency). Conversely, a single-lane dirt road (low bandwidth) might get a single car there in 5 minutes (low latency).
+
+---
+
+**Concrete numbers:**
+
+| | Bandwidth | Latency |
+|---|---|---|
+| **What it measures** | Throughput capacity | Round-trip delay |
+| **Example** | 1 Gbps link | 80 ms round-trip to a server |
+| **What it means** | You *could* transfer ~125 MB per second | Each request takes at least 80 ms before the first byte comes back |
+
+---
+
+**Why it matters to you as a sysadmin:**
+
+- **High bandwidth, high latency** → Large file transfers (backups, ISO downloads) work fine, but interactive sessions (SSH, database queries) feel sluggish.
+- **Low bandwidth, low latency** → Terminal sessions and API calls feel snappy, but pushing a 2 GB log file will crawl.
+
+They are independent knobs. Tuning one doesn't fix the other.
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 60,
+ "prompt_ms": 1031.2,
+ "prompt_per_token_ms": 17.187,
+ "prompt_per_second": 58.2,
+ "predicted_n": 332,
+ "predicted_ms": 10399.6,
+ "predicted_per_token_ms": 31.324,
+ "predicted_per_second": 31.9,
+ "draft_n": 0,
+ "draft_n_accepted": 0
+}

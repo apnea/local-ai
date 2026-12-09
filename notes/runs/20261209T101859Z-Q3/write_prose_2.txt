@@ -1,0 +1,56 @@
+run: Q3
+started: 2026-12-09T10:18:59+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256 --prefill 8192
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain the difference between latency and bandwidth to a new sysadmin, with one analogy and one concrete number. (18ef8e93608b8730)
+============================================================
+RESPONSE
+============================================================
+## Latency vs. Bandwidth
+
+**Analogy: A highway**
+
+- **Bandwidth** is the *number of lanes* on the highway. More lanes = more cars can travel at the same time.
+- **Latency** is the *time it takes a single car to get from point A to point B*. Even with a wide highway, if the distance is long or there are traffic lights, that one car still takes a while.
+
+A highway with 10 lanes but a 2-hour drive still has high latency. A narrow dirt road with a 5-minute drive has low latency but low bandwidth.
+
+---
+
+**Concrete numbers:**
+
+| | Bandwidth | Latency |
+|---|---|---|
+| **What it measures** | Data per unit time | Time per round trip |
+| **Example** | 1 Gbps link | 80 ms ping to a server |
+
+So a 1 Gbps connection can move ~125 MB/second (lots of data), but if the server is in another country, each request still takes ~80 ms to get a response (that's latency).
+
+---
+
+**Why it matters to you as a sysadmin:**
+
+- **High bandwidth, high latency** → Large file transfers are fast once started, but each new connection feels sluggish (e.g., downloading from a far-away CDN).
+- **Low bandwidth, low latency** → Interactive apps (SSH, DNS queries) feel snappy, but bulk transfers crawl.
+
+Tuning one doesn't fix the other. You need to diagnose *which* bottleneck you're actually dealing with before you start changing things.
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 62,
+ "prompt_ms": 1094.8,
+ "prompt_per_token_ms": 17.658,
+ "prompt_per_second": 56.6,
+ "predicted_n": 346,
+ "predicted_ms": 9912.1,
+ "predicted_per_token_ms": 28.648,
+ "predicted_per_second": 34.9,
+ "draft_n": 210,
+ "draft_n_accepted": 158
+}

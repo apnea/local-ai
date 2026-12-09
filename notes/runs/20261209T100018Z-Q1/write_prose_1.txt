@@ -1,0 +1,65 @@
+run: Q1
+started: 2026-12-09T10:00:18+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --kv fp16 --spec 2 --max-context 32768 --vram-reserve-mib 256
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain how a hash table handles collisions, with one small example. Write the explanation in full. (18ef8d8e5e4a844d)
+============================================================
+RESPONSE
+============================================================
+# How a Hash Table Handles Collisions
+
+## The Core Problem
+
+A hash table stores key-value pairs in an array. A **hash function** converts a key into an index that tells the table where to store the corresponding value. Ideally, every key maps to a unique slot. But because the number of possible keys is usually far larger than the number of available slots, two different keys can produce the same index. This is called a **collision**, and it must be resolved or data will be silently overwritten.
+
+Two of the most widely used strategies are **chaining** and **open addressing** (most commonly *linear probing*).
+
+---
+
+## Strategy 1: Chaining
+
+Each slot in the array holds a pointer to a linked list (or any dynamic container). When a collision occurs, the new key-value pair is simply appended to the list at that slot. Lookup then walks the list, comparing keys until a match is found.
+
+**Example (chaining):**
+
+Suppose we have a hash table of size 5 and the hash function `h(key) = key % 5`.
+
+| Step | Key inserted | h(key) | Table state |
+|------|-------------|--------|-------------|
+| 1 | `"apple"` | 3 | `[_, _, _, "apple", _]` |
+| 2 | `"grape"` | 3 | `[_, _, _, "apple"→"grape", _]` ← collision resolved by chaining |
+| 3 | `"melon"` | 3 | `[_, _, _, "apple"→"grape"→"melon", _]` |
+
+All three keys land in slot 3, so slot 3 becomes a linked list of three entries. A lookup for `"grape"` hashes to slot 3, then walks the list: `"apple"` ≠ `"grape"`, next → `"grape"` = match. Found.
+
+---
+
+## Strategy 2: Open Addressing (Linear Probing)
+
+Instead of extra data structures, every slot holds exactly one key-value pair. When a collision occurs, the algorithm probes the *next* slot (wrapping around to index 0 if it reaches the end) until it finds an empty one.
+
+**Example (linear probing):**
+
+Same hash table of size 5, same hash function `h(key) = key % 5`.
+
+| Step | Key inserted | h
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 60,
+ "prompt_ms": 1111.2,
+ "prompt_per_token_ms": 18.52,
+ "prompt_per_second": 54.0,
+ "predicted_n": 500,
+ "predicted_ms": 14286.1,
+ "predicted_per_token_ms": 28.572,
+ "predicted_per_second": 35.0,
+ "draft_n": 328,
+ "draft_n_accepted": 267
+}

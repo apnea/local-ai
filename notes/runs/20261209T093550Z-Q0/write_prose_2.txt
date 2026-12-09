@@ -1,0 +1,54 @@
+run: Q0
+started: 2026-12-09T09:35:50+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --vram-reserve-mib 512 --kv fp16 --spec 2 --max-context 32768
+drafting: drafting=off mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain the difference between latency and bandwidth to a new sysadmin, with one analogy and one concrete number. (18ef8c38ac9d4275)
+============================================================
+RESPONSE
+============================================================
+## Latency vs. Bandwidth
+
+**Analogy: A highway**
+
+- **Bandwidth** is the *number of lanes* on the highway. More lanes = more cars can travel simultaneously.
+- **Latency** is the *time it takes a single car to get from point A to point B*. It's how long one trip takes, regardless of how many lanes exist.
+
+A highway can have 10 lanes (high bandwidth) but still take 2 hours to reach your destination because the city is 100 miles away (high latency). Conversely, a single-lane dirt road (low bandwidth) right next door gets you there in 2 minutes (low latency).
+
+---
+
+**Concrete numbers:**
+
+| Metric | Example |
+|--------|---------|
+| **Bandwidth** | A 1 Gbps network link can transfer ~125 MB per second |
+| **Latency** | A round-trip ping to a server 50 ms away takes 50 ms |
+
+---
+
+**Why it matters to you as a sysadmin:**
+
+- **High bandwidth, high latency** → Large file transfers (backups, ISO downloads) go fast, but interactive sessions (SSH, database queries) feel sluggish.
+- **Low bandwidth, low latency** → SSH and DNS feel snappy, but pushing a 10 GB log file to a remote site takes forever.
+
+They are independent knobs. Fixing one rarely fixes the other.
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 61,
+ "prompt_ms": 1033.0,
+ "prompt_per_token_ms": 16.934,
+ "prompt_per_second": 59.1,
+ "predicted_n": 309,
+ "predicted_ms": 9723.2,
+ "predicted_per_token_ms": 31.467,
+ "predicted_per_second": 31.8,
+ "draft_n": 0,
+ "draft_n_accepted": 0
+}

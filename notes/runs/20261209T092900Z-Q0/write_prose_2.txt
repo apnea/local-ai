@@ -1,0 +1,56 @@
+run: Q0
+started: 2026-12-09T09:29:00+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --vram-reserve-mib 512 --kv fp16 --spec 2 --max-context 32768
+drafting: drafting=off mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain the difference between latency and bandwidth to a new sysadmin, with one analogy and one concrete number. (18ef8bd94384032a)
+============================================================
+RESPONSE
+============================================================
+## Latency vs. Bandwidth
+
+**Analogy: A highway**
+
+- **Bandwidth** is the *number of lanes* on the highway. More lanes = more cars can travel at the same time.
+- **Latency** is the *time it takes a single car to get from point A to point B*. It's how long one trip takes, regardless of how many lanes exist.
+
+A highway can have 10 lanes (huge bandwidth) but still take 2 hours to reach your destination because the city is 100 miles away (high latency). Conversely, a single-lane dirt road (low bandwidth) right next door might get you there in 2 minutes (low latency).
+
+---
+
+**Concrete numbers:**
+
+| Metric | Example |
+|---|---|
+| **Bandwidth** | A 1 Gbps network link can transfer ~125 MB per second |
+| **Latency** | A round-trip ping to a server in Tokyo from New York is ~140 ms |
+
+So you could be downloading a file at the full 125 MB/s (great bandwidth), but each individual request to that server still takes 140 ms to come back (latency). If your application makes thousands of small requests—like a database query per page load—latency becomes your bottleneck, not bandwidth.
+
+---
+
+**Practical takeaway for a sysadmin:**
+
+- **Bandwidth problems** → large file transfers, video streaming, backups
+- **Latency problems** → chatty protocols, database round-trips, API calls, DNS lookups
+
+You can buy more bandwidth with a fatter pipe. You reduce latency with geography (CDNs, caching), fewer round-trips, and faster protocols.
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 61,
+ "prompt_ms": 1031.6,
+ "prompt_per_token_ms": 16.911,
+ "prompt_per_second": 59.1,
+ "predicted_n": 369,
+ "predicted_ms": 11614.0,
+ "predicted_per_token_ms": 31.474,
+ "predicted_per_second": 31.8,
+ "draft_n": 0,
+ "draft_n_accepted": 0
+}

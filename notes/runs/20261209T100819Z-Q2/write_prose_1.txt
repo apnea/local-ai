@@ -1,0 +1,65 @@
+run: Q2
+started: 2026-12-09T10:08:20+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain how a hash table handles collisions, with one small example. Write the explanation in full. (18ef8dfe8eef07c0)
+============================================================
+RESPONSE
+============================================================
+# How a Hash Table Handles Collisions
+
+## The Core Problem
+
+A hash table stores key-value pairs in an array. When you want to insert or retrieve a value, a **hash function** takes the key and computes an index into that array. Ideally, every key maps to a unique slot. But because the number of possible keys is usually far larger than the number of available slots, two different keys can produce the same index. This is called a **collision**, and it is not a rare edge case — it is mathematically inevitable (the pigeonhole principle guarantees it). A well-designed hash table must therefore have a deliberate strategy for resolving collisions so that data is never silently overwritten or lost.
+
+## The Two Main Strategies
+
+### 1. Separate Chaining
+
+Each slot in the array does not hold a single value but rather a linked list (or another dynamic structure) of all entries that hashed to that slot. When a collision occurs, the new entry is simply appended to the list at that index. Retrieval walks the list, comparing keys until a match is found.
+
+**Advantages:** Simple to implement, degrades gracefully under high load, and deletion is straightforward.
+
+### 2. Open Addressing (Probing)
+
+Every slot holds exactly one entry. When a collision occurs, the table probes for the next available slot according to a deterministic sequence:
+
+- **Linear probing:** check index +1, +2, +3, … (wrapping around).
+- **Quadratic probing:** check index +1², +2², +3², …
+- **Double hashing:** use a second hash function to determine the step size.
+
+**Advantages:** Better cache locality and no extra memory for pointers. **Disadvantages:** Performance degrades sharply as the table fills up, so the load factor must be kept low (typically below 0.7), triggering a resize when exceeded.
+
+## A Small Example (Separate Chaining)
+
+Suppose we have a hash table with **7 slots** and a simple hash function:
+
+```
+hash(key) = key mod 7
+```
+
+We insert the keys **15, 22, 8, and 29** in that order.
+
+| Key | hash(key) = key mod 7 | Slot |
+|-----|-----------------------|------|
+| 15  | 15 mod 7 =
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 58,
+ "prompt_ms": 1029.0,
+ "prompt_per_token_ms": 17.741,
+ "prompt_per_second": 56.4,
+ "predicted_n": 500,
+ "predicted_ms": 13655.1,
+ "predicted_per_token_ms": 27.31,
+ "predicted_per_second": 36.6,
+ "draft_n": 335,
+ "draft_n_accepted": 275
+}

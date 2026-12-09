@@ -1,0 +1,72 @@
+run: Q1
+started: 2026-12-09T09:58:59+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --kv fp16 --spec 2 --max-context 32768 --vram-reserve-mib 256
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain how a hash table handles collisions, with one small example. Write the explanation in full. (18ef8d7c22c9ab47)
+============================================================
+RESPONSE
+============================================================
+# How a Hash Table Handles Collisions
+
+## What Is a Collision?
+
+A hash table stores key-value pairs by passing a key through a **hash function**, which computes an index (a "bucket") in an underlying array where the pair should be placed. A **collision** occurs when two different keys produce the same index. Since the array can only hold one item per slot (in its simplest form), the hash table must have a strategy for resolving this conflict.
+
+---
+
+## The Two Main Strategies
+
+### 1. Chaining
+
+Each bucket does not hold a single value but instead holds a **linked list** (or another container) of all entries that hashed to that index. When a collision occurs, the new entry is simply appended to the list at that bucket.
+
+- **Lookup:** Hash the key to find the bucket, then walk the list comparing keys until you find the right one.
+- **Pros:** Simple to implement; handles any number of collisions gracefully.
+- **Cons:** If many keys collide, the list grows long and lookup degrades toward O(n).
+
+### 2. Open Addressing (Probing)
+
+Every bucket holds exactly one entry. When a collision occurs, the table **probes** for the next available slot using a deterministic sequence. Common probing methods include:
+
+| Method | How it works |
+|--------|-------------|
+| **Linear probing** | Check the next slot, then the one after, and so on (wrapping around). |
+| **Quadratic probing** | Check slots at distances 1², 2², 3², … from the original index. |
+| **Double hashing** | Use a second hash function to determine the step size between probes. |
+
+- **Pros:** Better cache locality (everything lives in one array); no extra memory for pointers.
+- **Cons:** Performance degrades sharply as the table fills up (high **load factor**); requires a resize/rehash strategy.
+
+---
+
+## A Small Worked Example (Linear Probing)
+
+Suppose we have a hash table with **7 slots** (indices 0–6) and the hash function:
+
+```
+hash(key) = key mod 7
+```
+
+We insert the keys in this order: **10, 17, 24, 31**
+
+| Key | hash(key) = key mod 7 |
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 59,
+ "prompt_ms": 1123.5,
+ "prompt_per_token_ms": 19.042,
+ "prompt_per_second": 52.5,
+ "predicted_n": 500,
+ "predicted_ms": 14177.5,
+ "predicted_per_token_ms": 28.355,
+ "predicted_per_second": 35.3,
+ "draft_n": 335,
+ "draft_n_accepted": 273
+}

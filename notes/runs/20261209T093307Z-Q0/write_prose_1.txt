@@ -1,0 +1,61 @@
+run: Q0
+started: 2026-12-09T09:33:08+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --vram-reserve-mib 512 --kv fp16 --spec 2 --max-context 32768
+drafting: drafting=off mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain how a hash table handles collisions, with one small example. Write the explanation in full. (18ef8c12c8e3ffc7)
+============================================================
+RESPONSE
+============================================================
+# How a Hash Table Handles Collisions
+
+## What Is a Collision?
+
+A hash table stores key-value pairs by passing a key through a **hash function**, which computes an index in an underlying array where the pair should be placed. A **collision** occurs when two different keys produce the same index. Since the array can only hold one item per slot, the hash table must use a strategy to resolve the conflict and still allow every key to be stored and later retrieved.
+
+There are two broad families of collision-resolution techniques: **chaining** and **open addressing** (also called probing).
+
+---
+
+## 1. Chaining (Separate Chaining)
+
+In chaining, each slot in the array does not hold a single key-value pair but instead holds the head of a **linked list** (or another dynamic structure). When a collision occurs, the new entry is simply appended to the list at that slot.
+
+- **Insertion:** Compute the index, then add the new pair to the list at that index.
+- **Lookup:** Compute the index, then walk the list at that index, comparing keys until a match is found (or the list ends, meaning the key is absent).
+- **Deletion:** Compute the index, find the node in the list, and remove it.
+
+Chaining is straightforward to implement and never truly "fills up" a slot, but it uses extra memory for the pointers in the linked list and can degrade to linear search if many keys collide.
+
+---
+
+## 2. Open Addressing (Probing)
+
+In open addressing, every slot holds exactly one key-value pair. When a collision occurs, the table **probes** for the next available slot according to a specific sequence. Common probing strategies include:
+
+| Strategy | How the next slot is chosen |
+|---|---|
+| **Linear probing** | Check the next slot (+1), then +2, +3, … wrapping around the array. |
+| **Quadratic probing** | Check slots at +1², +2², +3², … to reduce clustering. |
+| **Double hashing** | Use a second hash function to determine the step size, reducing clustering further. |
+
+Open addressing keeps all data in the array itself (no extra pointers), but performance degrades sharply as the table fills up, so the **load factor** (number of entries ÷ number of slots
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 58,
+ "prompt_ms": 915.0,
+ "prompt_per_token_ms": 15.776,
+ "prompt_per_second": 63.4,
+ "predicted_n": 500,
+ "predicted_ms": 15689.4,
+ "predicted_per_token_ms": 31.379,
+ "predicted_per_second": 31.9,
+ "draft_n": 4,
+ "draft_n_accepted": 0
+}

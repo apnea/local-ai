@@ -1,10 +1,54 @@
-# Strata stack-test (Phase A): Inkling-2-Mini SQ-10 on the GTX 1070 via the
-# cuda12 engine flavor (Pascal / sm_61). Docs: ~/src/Strata/docs/DOCKER.md
-# API key lives in .env (STRATA_API_KEY=..., generated via `openssl rand -hex 24`)
+# Phase B: Qwen4-35B-A3B Unsloth UD-Q4_K_XL A/B on the GTX 1070 (cuda12 engine flavor
+# for Pascal / sm_61). Docs: ~/src/Strata/docs/DOCKER.md + QWEN4_35B.md.
+#
+# TWO containers, one shared data volume, one shared model bind mount:
+#   strata-qwen4-mtp-off   port 8081   draft layer OFF  (baseline, preset "docker-mtp-off")
+#   strata-qwen4-mtp-on    port 8080   draft layer ON   (MTP drafter, preset "docker-mtp-on")
+#
+# RULES:
+# - Only ONE of the two may run at a time (one 8GB GPU; each loaded engine pins VRAM).
+#   Switch with:  docker compose stop strata-qwen4-mtp-on   /   docker compose start strata-qwen4-mtp-off
+#   A container explicitly stopped stays stopped across host reboots (unless-stopped policy).
+# - The MTP drafter runtime lives in the shared volume (prepared/UD-Q4_K_XL/mtp-rt). It was built ONCE
+#   with the installer (Docker's normal first start skips it):
+#     docker exec -e STRATA_INSTALL_DIR=/opt/strata/terminal strata-qwen4-mtp-on \
+#       strata install --family qwen4-35b-a3b --model UD-Q4_K_XL --gguf-dir /models \
+#       --gguf-file mtp=/models/MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf --mtp on --vision none --yes
+#   (Exit code 2 from the trailing server-start attempt is harmless: the port belongs to the engine.)
+# - STRATA_MTP_KEEP=1 is REQUIRED on the 8GB card: without it the engine's VRAM fit check
+#   (~2.9 GiB needed for layer+head+cache vs ~2.5-2.7 free) silently drops the drafter at start.
+#   Verify after any engine update: grep "draft layer loaded" in /data/state/strata/launch/docker-mtp-on.engine.log
+# - API key lives in .env (STRATA_API_KEY), shared by both containers (same volume).
 services:
-  strata:
+  strata-qwen4-mtp-off:
     image: ghcr.io/niko1221/strata:latest-cuda12
-    container_name: strata
+    container_name: strata-qwen4-mtp-off
+    gpus: all
+    ulimits:
+      memlock: -1
+    shm_size: 2g
+    stop_grace_period: 120s
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - strata-data:/data
+      - ./models/qwen4-35b-a3b/UD-Q4_K_XL:/models:ro,Z
+    environment:
+      API_KEY: ${STRATA_API_KEY}
+      FAMILY: qwen4-35b-a3b
+      MODEL: UD-Q4_K_XL
+      MODEL_PATH: /models
+      CONTEXT: 32k
+      KV: fp16             # Q0 baseline; Q2 flips the mtp-on container to int8
+      DRAFTING: off        # also set via launch line (--drafting off --mtp off)
+      VISION: off
+      PARALLEL: 1
+      PRESET: docker-mtp-off
+    restart: unless-stopped
+
+  strata-qwen4-mtp-on:
+    image: ghcr.io/niko1221/strata:latest-cuda12
+    container_name: strata-qwen4-mtp-on
     gpus: all
     ulimits:
       memlock: -1
@@ -14,15 +58,20 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - strata-data:/data
+      - ./models/qwen4-35b-a3b/UD-Q4_K_XL:/models:ro,Z
     environment:
       API_KEY: ${STRATA_API_KEY}
-      FAMILY: inkling-2-mini
-      MODEL: SQ-10
-      CONTEXT: 32k          # R3 (8k) was neutral; reverted for R4
-      KV: fp16
-      DRAFTING: dflash2     # R4 keeper: drafter forced past the VRAM-fit veto (see tuning log)
-      DRAFT_VOCAB: en
-      STRATA_INK_DRAFTER: dflash2
+      FAMILY: qwen4-35b-a3b
+      MODEL: UD-Q4_K_XL
+      MODEL_PATH: /models
+      CONTEXT: 32k
+      KV: int8             # Q2: int8
+      DRAFTING: mtp        # the --mtp on switch itself comes from the launch line (see header)
+      STRATA_SET: "vram-reserve-mib=256"  # kept (Q1); Q3's prefill=8192 was neutral and dropped
+      STRATA_MTP_KEEP: "1"   # keep the draft layer despite the VRAM shortfall (engine drops it otherwise on the 8GB card)
+      VISION: off
+      PARALLEL: 1
+      PRESET: docker-mtp-on
     restart: unless-stopped
 
 volumes:

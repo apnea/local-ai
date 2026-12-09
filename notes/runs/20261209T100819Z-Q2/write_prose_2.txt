@@ -1,0 +1,65 @@
+run: Q2
+started: 2026-12-09T10:08:20+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain the difference between latency and bandwidth to a new sysadmin, with one analogy and one concrete number. (18ef8dfe8eef07c0)
+============================================================
+RESPONSE
+============================================================
+# Latency vs. Bandwidth
+
+## The Analogy: A Highway
+
+Think of a **highway** connecting two cities.
+
+- **Bandwidth** is the **number of lanes**. More lanes = more cars can travel simultaneously. A 10-lane highway can move vastly more traffic than a 1-lane road.
+- **Latency** is the **travel time** between the two cities. Even on a 10-lane highway, if the cities are 500 miles apart, it still takes *time* for any single car to make the trip.
+
+You can have tons of lanes (high bandwidth) but still have slow individual trips (high latency). And you can have a short trip (low latency) but only one lane (low bandwidth). They are **independent properties**.
+
+---
+
+## Concrete Numbers
+
+| Metric | Typical Home Connection | Typical Datacenter Link |
+|---|---|---|
+| **Bandwidth** | 100 Mbps | 100 Gbps |
+| **Latency** | 20 ms | 0.5 ms |
+
+**What this means in practice:**
+
+- **Bandwidth** (100 Mbps) tells you *how much* data flows per second — like pipe width. A 100 Mbps connection can transfer a **12.5 MB file** in one second.
+- **Latency** (20 ms) tells you *how long* it takes for the **first byte** to arrive — like the time before water comes out of the tap. Every new TCP connection, DNS lookup, or API call pays this cost.
+
+---
+
+## Why It Matters to You as a Sysadmin
+
+| Scenario | Which one hurts? |
+|---|---|
+| Users downloading large files | **Bandwidth** is the bottleneck |
+| Users clicking through a web app with many small requests | **Latency** is the bottleneck |
+| Database queries across regions | **Latency** kills you (round-trip time × query count) |
+| Backing up 10 TB to offsite storage | **Bandwidth** kills you |
+
+> **Key takeaway:** You can't fix a latency problem by adding bandwidth, and you can't fix a bandwidth problem by reducing latency. Diagnose which one is actually limiting you before investing in a solution.
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 60,
+ "prompt_ms": 1100.9,
+ "prompt_per_token_ms": 18.348,
+ "prompt_per_second": 54.5,
+ "predicted_n": 496,
+ "predicted_ms": 13729.4,
+ "predicted_per_token_ms": 27.68,
+ "predicted_per_second": 36.1,
+ "draft_n": 311,
+ "draft_n_accepted": 251
+}

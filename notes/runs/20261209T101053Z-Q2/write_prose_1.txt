@@ -1,0 +1,68 @@
+run: Q2
+started: 2026-12-09T10:10:53+00:00
+container engine args: --pack /data/Strata-data/packs/qwen4-35b-a3b-ud-q4_k_xl --native /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --native-dense-gguf /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/trunk40.gguf --ple-gguf /models/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf --expert-profile /data/Strata-data/models/qwen4-35b-a3b/prepared/UD-Q4_K_XL/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --kv int8 --spec 2 --max-context 32768 --vram-reserve-mib 256
+drafting: drafting=mtp mtp=None
+temperature: 0  max_tokens: 500  thinking: off
+============================================================
+PROMPT
+============================================================
+Explain how a hash table handles collisions, with one small example. Write the explanation in full. (18ef8e224afd064d)
+============================================================
+RESPONSE
+============================================================
+# How a Hash Table Handles Collisions
+
+## The Core Problem
+
+A hash table stores key-value pairs in an array. A **hash function** takes a key and converts it into an index that tells the table where to store the corresponding value. Ideally, every key maps to a unique slot. But because the number of possible keys is usually far larger than the number of available slots, two different keys can sometimes produce the same index. This is called a **collision**, and it is unavoidable in practice.
+
+## The Two Main Strategies
+
+### 1. Separate Chaining
+
+In separate chaining, each slot in the array does not hold just one value — it holds the head of a linked list (or another dynamic structure). When a collision occurs, the new key-value pair is simply appended to the list at that slot. When you look up a key, you go to the correct slot and then walk through the list, comparing keys until you find a match.
+
+**How it works step by step:**
+
+1. Compute the hash of the key and take the modulo (or another reduction) to get a slot index.
+2. Go to that slot.
+3. If the slot is empty, insert the new entry there.
+4. If the slot already has entries, walk the chain and either update an existing key or append a new node.
+
+### 2. Open Addressing (Probing)
+
+In open addressing, every slot holds at most one entry. When a collision occurs, the table probes for the next available slot according to a defined sequence. Common probing methods include:
+
+- **Linear probing:** check index +1, +2, +3, … (wrapping around to the beginning).
+- **Quadratic probing:** check index +1², +2², +3², …
+- **Double hashing:** use a second hash function to determine the step size.
+
+## A Small Worked Example (Separate Chaining)
+
+Suppose we have a hash table with **5 slots** (indices 0–4) and the hash function is:
+
+```
+hash(key) = key % 5
+```
+
+We insert the following keys in order: **22, 45, 12, 37**.
+
+| Step | Key | hash(key) = key % 5 | Slot | Action |
+|------|-----|----------------------|------|--------|
+
+============================================================
+TIMINGS
+============================================================
+{
+ "cache_n": 0,
+ "prompt_n": 58,
+ "prompt_ms": 1030.1,
+ "prompt_per_token_ms": 17.76,
+ "prompt_per_second": 56.3,
+ "predicted_n": 500,
+ "predicted_ms": 13589.8,
+ "predicted_per_token_ms": 27.18,
+ "predicted_per_second": 36.8,
+ "draft_n": 343,
+ "draft_n_accepted": 273
+}
