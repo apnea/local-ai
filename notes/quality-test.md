@@ -31,10 +31,12 @@ scores both blindly:
 
 ## Observations
 
-- The local model's answers were consistently more compact than the agent's
-  (flatten: 38 lines vs 73) while matching the exact contract, including the
-  subtle rules (denied requests never entering the window; diamond-shared
-  sub-objects not being cycles).
+- Code size (submitted solutions, lines) varied by task type: on the exact-contract
+  rewrite (flatten) the local model's answer was roughly half the agent's
+  (38 vs 73); on the other two it was comparable, marginally longer
+  (rate-limiter 29 vs 27, log-parse 94 vs 83). Both sides matched the exact
+  contract, including the subtle rules (denied requests never entering the
+  window; diamond-shared sub-objects not being cycles).
 - Decode on the final config: 32–43 tok/s across the tasks; the largest answer
   (701 tokens of parser) took 19s.
 - Both contestants chose the same canonical algorithms (deque windows, positional
