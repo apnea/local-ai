@@ -18,7 +18,8 @@ _Avoid_: project, phase (Phase A/B was the pre-glossary name for the first two t
 
 **Run label**:
 The short per-thread prefix+number naming a config variant in run dumps and results
-(R = Inkling thread, Q = Qwen thread; new threads get a fresh letter).
+(R = Inkling thread, Q = Qwen thread; new threads get a fresh letter). Claimed in the
+thread's tuning log before use.
 _Avoid_: run id, experiment number
 
 **Tuning log**:

@@ -39,12 +39,16 @@ reference row: reconsider once a local incumbent clears the speed bar.
 
 ## Status
 
-- [x] Survey launched (2026-12-13) → `survey.md`
+Current state of findings: **`tuning.md`** (canonical — provenance per run, verdicts,
+open items). This README is the method charter; it only says how to work, not what was
+found.
+
+- [x] Survey (2026-12-13) → `survey.md`
 - [x] Run environment + author prompt + overlay + runner v0 scaffolded
+- [x] Incumbent e2e: L1 (`runs/20261213T095216Z-L1/`, 34.0 tok/s)
 - [ ] Survey reviewed; candidate shortlist agreed
 - [ ] Scoring machinery (conformance checks + judge wiring)
-- [ ] Incumbent e2e: Qwen4-35B-A3B through `run-eval.sh`, eyeballed against gold/
-- [ ] Inkling SQ-10 reference row
+- [ ] Inkling SQ-10 reference row (L2)
 - [ ] Quick screens; full matrix on survivors
 
 Run labels: `L1, L2, …` in `runs/`. Conclusions land in
