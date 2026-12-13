@@ -1,49 +1,80 @@
 #!/usr/bin/env bash
 # lesson-author eval runner (single-shot): assembles the Author prompt (verbatim
-# author prompt + inlined run-env files + task overlay) and sends it to the local
-# Strata container's OpenAI-compatible API at temperature 0.
+# author prompt + inlined run-env files + task overlay) and sends it to a local
+# OpenAI-compatible API at temperature 0.
 #
-# Usage: lesson-author/run-eval.sh --label L1 [--port 8080] [--container NAME]
-#                                   [--thinking on|off] [--max-tokens N]
+# Usage: threads/lesson-author/run-eval.sh --label L2 [--backend strata|ollama|llamacpp]
+#                                          [--port P] [--container NAME] [--api-model TAG]
+#                                          [--url URL] [--thinking on|off] [--max-tokens N]
 #
-# Output: runs/<UTC>-<label>/{prompt.txt, raw_answer.txt, design.md}
-#         + a timings line on stdout. Scoring is manual for now (see README.md).
+# Backends:
+#   strata    (default) Strata container: key + model auto-detected, port 8080
+#   ollama    ollama's OpenAI-compatible API, port 11434; requires --api-model
+#   llamacpp  llama.cpp server, port 8082; --api-model optional (used as model name only)
+#
+# Output: runs/<UTC>-<label>/{prompt.txt, SETUP.md, timings.json, raw_answer.txt,
+#         design.md, tests.txt}  — conformance check runs automatically if it passes.
 set -euo pipefail
 
 DIR="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
-PORT=8080
+BACKEND="strata"
+PORT=""
 CONTAINER=""
+API_MODEL=""
+URL=""
 LABEL=""
 THINKING="off"
 MAX_TOKENS=4096
 while [ $# -gt 0 ]; do
   case "$1" in
+    --backend) BACKEND="$2"; shift 2;;
     --port) PORT="$2"; shift 2;;
     --container) CONTAINER="$2"; shift 2;;
+    --api-model) API_MODEL="$2"; shift 2;;
+    --url) URL="$2"; shift 2;;
     --label) LABEL="$2"; shift 2;;
     --thinking) THINKING="$2"; shift 2;;
     --max-tokens) MAX_TOKENS="$2"; shift 2;;
     *) echo "unknown option: $1" >&2; exit 1;;
   esac
 done
-[ -n "$LABEL" ] || { echo "usage: run-eval.sh --label L1 [--port P] [--container C]" >&2; exit 1; }
+[ -n "$LABEL" ] || { echo "usage: run-eval.sh --label L2 [--backend strata|ollama|llamacpp] ..." >&2; exit 1; }
 
-if [ -z "$CONTAINER" ]; then
-  CONTAINER=$(docker ps --format '{{.Names}}' | grep -E '^strata-qwen4-mtp-(on|off)$' | head -1)
-fi
-[ -n "$CONTAINER" ] || { echo "no running strata container" >&2; exit 1; }
-case "$CONTAINER" in
-  *-mtp-on)  PRESET="docker-mtp-on"  ;;
-  *-mtp-off) PRESET="docker-mtp-off" ;;
-  *) PRESET="docker" ;;
-esac
-KEY=$(docker exec "$CONTAINER" strata launch --show-key --preset "$PRESET" 2>/dev/null | tail -1 | tr -d ' ')
-[ -n "$KEY" ] || { echo "could not fetch API key" >&2; exit 1; }
-MODEL=$(docker exec "$CONTAINER" /opt/strata/terminal/python/bin/python3 -c "
+KEY=""
+case "$BACKEND" in
+  strata)
+    [ -n "$PORT" ] || PORT=8080
+    if [ -z "$CONTAINER" ]; then
+      CONTAINER=$(docker ps --format '{{.Names}}' | grep -E '^strata-qwen4-mtp-(on|off)$' | head -1)
+    fi
+    [ -n "$CONTAINER" ] || { echo "no running strata container" >&2; exit 1; }
+    case "$CONTAINER" in
+      *-mtp-on)  PRESET="docker-mtp-on"  ;;
+      *-mtp-off) PRESET="docker-mtp-off" ;;
+      *) PRESET="docker" ;;
+    esac
+    KEY=$(docker exec "$CONTAINER" strata launch --show-key --preset "$PRESET" 2>/dev/null | tail -1 | tr -d ' ')
+    [ -n "$KEY" ] || { echo "could not fetch API key" >&2; exit 1; }
+    MODEL=$(docker exec "$CONTAINER" /opt/strata/terminal/python/bin/python3 -c "
 import json
 print(json.load(open('/data/state/strata/launch/${PRESET}.json')).get('model_name') or '')
 " 2>/dev/null)
-[ -n "$MODEL" ] || MODEL="unknown"
+    [ -n "$MODEL" ] || MODEL="unknown"
+    [ -n "$URL" ] || URL="http://127.0.0.1:${PORT}"
+    ;;
+  ollama)
+    [ -n "$API_MODEL" ] || { echo "ollama backend requires --api-model (e.g. qwen3.5:9b-32k)" >&2; exit 1; }
+    [ -n "$PORT" ] || PORT=11434
+    MODEL="$API_MODEL"
+    [ -n "$URL" ] || URL="http://127.0.0.1:${PORT}"
+    ;;
+  llamacpp)
+    [ -n "$PORT" ] || PORT=8082
+    MODEL="${API_MODEL:-bielik-11b-v3.2}"
+    [ -n "$URL" ] || URL="http://127.0.0.1:${PORT}"
+    ;;
+  *) echo "unknown backend: $BACKEND" >&2; exit 1;;
+esac
 
 DATECODE=$(date -u +%y%m%d)
 RUNDIR="$DIR/runs/$(date -u +%Y%m%dT%H%M%SZ)-${LABEL}"
@@ -83,43 +114,69 @@ cat > "$RUNDIR/SETUP.md" <<EOF
 # Setup: $LABEL
 
 - date: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-- container: $CONTAINER (preset $PRESET, port $PORT)
+- backend: $BACKEND$( [ -n "$CONTAINER" ] && printf ' (container %s, preset %s)' "$CONTAINER" "$PRESET" )$( [ "$BACKEND" != "strata" ] && printf ', url %s' "$URL" )
 - model: $MODEL
-- mode: single-shot (author-prompt.md v-see-file + inlined run-env + task-overlay.md)
+- mode: single-shot (author-prompt.md + inlined run-env + task-overlay.md)
 - temperature: 0, thinking: $THINKING, max_tokens: $MAX_TOKENS
 - sourcing: knowledge_base fixtures only, no web (task-overlay.md)
+- thinking: off (mechanism: $([ "$BACKEND" = "ollama" ] && echo "ollama think:false" || echo "engine chat_template_kwargs"))
 - variables: topic and class size per task-overlay.md; date code $DATECODE
 - prompt: $(wc -c < "$RUNDIR/prompt.txt") bytes
 EOF
-echo "run: $RUNDIR  (container=$CONTAINER  model=$MODEL  port=$PORT  thinking=$THINKING)"
+echo "run: $RUNDIR  (backend=$BACKEND  model=$MODEL  port=$PORT  thinking=$THINKING)"
 echo "prompt: $(wc -c < "$RUNDIR/prompt.txt") bytes"
 
 # ---- single shot to the local API ---------------------------------------------
-python3 - "$KEY" "$RUNDIR" "$PORT" "$THINKING" "$MODEL" "$MAX_TOKENS" <<'PY'
+python3 - "$KEY" "$RUNDIR" "$URL" "$THINKING" "$MODEL" "$MAX_TOKENS" "$BACKEND" <<'PY'
 import json, sys, time, urllib.request, re, os
-key, rundir, port, thinking, model, max_tokens = sys.argv[1:7]
+key, rundir, url, thinking, model, max_tokens, backend = sys.argv[1:8]
 prompt = open(os.path.join(rundir, "prompt.txt")).read()
-payload = {"model": model, "messages": [{"role": "user", "content": prompt}],
-           "max_tokens": int(max_tokens), "temperature": 0,
-           "chat_template_kwargs": {"enable_thinking": thinking == "on"}}
-req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",
-    data=json.dumps(payload).encode(),
-    headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+headers = {"Content-Type": "application/json"}
+if backend == "ollama":
+    # native endpoint: explicit think:false (Qwen3.5/Gemma think by default, and
+    # their reasoning never reaches `content` on the OpenAI endpoint)
+    payload = {"model": model, "stream": False, "think": False,
+               "messages": [{"role": "user", "content": prompt}],
+               "options": {"num_predict": int(max_tokens), "temperature": 0}}
+    endpoint = f"{url}/api/chat"
+else:
+    payload = {"model": model, "messages": [{"role": "user", "content": prompt}],
+               "max_tokens": int(max_tokens), "temperature": 0}
+    if backend == "strata":
+        payload["chat_template_kwargs"] = {"enable_thinking": thinking == "on"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    endpoint = f"{url}/v1/chat/completions"
+req = urllib.request.Request(endpoint, data=json.dumps(payload).encode(), headers=headers)
 t0 = time.time()
 resp = json.load(urllib.request.urlopen(req, timeout=1800))
-t = resp.get("timings", {})
-u = resp.get("usage", {})
-json.dump({"timings": t, "usage": u},
+wall = time.time() - t0
+if backend == "ollama":
+    text = resp.get("message", {}).get("content", "")
+    pe, ev = resp.get("prompt_eval_count", 0), resp.get("eval_count", 0)
+    pd, ed = resp.get("prompt_eval_duration", 0), resp.get("eval_duration", 0)
+    t = {"prompt_n": pe, "predicted_n": ev,
+         "prompt_ms": pd / 1e6, "predicted_ms": ed / 1e6,
+         "prompt_per_second": (pe / (pd / 1e9)) if pd else 0,
+         "predicted_per_second": (ev / (ed / 1e9)) if ed else 0}
+    u = {"prompt_tokens": pe, "completion_tokens": ev, "total_tokens": pe + ev}
+    src = "ollama native /api/chat (think:false)"
+else:
+    t = resp.get("timings", {})
+    u = resp.get("usage", {})
+    text = resp["choices"][0]["message"].get("content", "")
+    src = "engine timings" if t else "usage only (derived speed)"
+pred_n = t.get("predicted_n") or u.get("completion_tokens") or 0
+json.dump({"timings": t, "usage": u, "wall_s": round(wall, 1),
+           "derived_decode_tok_s": round(pred_n / wall, 1) if wall and pred_n else None,
+           "stats_source": src},
           open(os.path.join(rundir, "timings.json"), "w"), indent=2)
-text = resp["choices"][0]["message"].get("content", "")
-draft = t.get("draft_n", 0)
-acc = t.get("draft_n_accepted", 0)
-print(f"input: {t.get('prompt_n')} tok (cache {t.get('cache_n', 0)}, "
-      f"prefill {t.get('prompt_per_second', 0):.0f} tok/s / {t.get('prompt_ms', 0):.0f} ms)  "
-      f"output: {t.get('predicted_n')} tok @ {t.get('predicted_per_second', 0):.1f} tok/s / "
-      f"{t.get('predicted_ms', 0):.0f} ms  "
-      f"MTP accepted: {acc}/{draft}" + (f" ({100*acc/draft:.0f}%)" if draft else "") + "  "
-      f"wall={time.time()-t0:.1f}s")
+draft, acc = t.get("draft_n", 0), t.get("draft_n_accepted", 0)
+dr = f"MTP accepted: {acc}/{draft}" + (f" ({100*acc/draft:.0f}%)" if draft else "") + "  " if t and draft else ""
+dec = t.get("predicted_per_second") or (pred_n / wall if wall and pred_n else 0)
+print(f"input: {t.get('prompt_n') or u.get('prompt_tokens', '?')} tok"
+      + (f" (cache {t.get('cache_n', 0)}, prefill {t.get('prompt_per_second', 0):.0f} tok/s)" if t else "")
+      + f"  output: {pred_n} tok @ {dec:.1f} tok/s  {dr}wall={wall:.1f}s")
 open(os.path.join(rundir, "raw_answer.txt"), "w").write(text)
 # the design should be bare markdown; strip one wrapping fence if the model added one
 m = re.search(r"^```(?:markdown)?\s*\n(.*?)\n```\s*$", text.strip(), re.S)
@@ -137,15 +194,30 @@ t, u = d.get("timings", {}), d.get("usage", {})
 reasoning = (u.get("completion_tokens_details") or {}).get("reasoning_tokens")
 draft, acc = t.get("draft_n", 0), t.get("draft_n_accepted", 0)
 pct = f" ({100*acc/draft:.0f}%)" if draft else ""
-lines = ["", "## Token stats", "",
-    f"- input: {t.get('prompt_n')} tokens (prefix-cache hits: {t.get('cache_n', 0)}), "
-    f"prefill {t.get('prompt_per_second', 0):.0f} tok/s over {t.get('prompt_ms', 0):.0f} ms",
-    f"- output: {t.get('predicted_n')} tokens @ {t.get('predicted_per_second', 0):.1f} tok/s "
-    f"over {t.get('predicted_ms', 0):.0f} ms",
-    f"- MTP draft: {acc}/{draft} accepted{pct}",
-    f"- usage: prompt {u.get('prompt_tokens')}, completion {u.get('completion_tokens')}, "
-    f"total {u.get('total_tokens')}, reasoning_tokens {reasoning}"]
+src = d.get("stats_source", "")
+if t:
+    lines = ["", "## Token stats", "",
+        f"- input: {t.get('prompt_n')} tokens (prefix-cache hits: {t.get('cache_n', 0)}), "
+        f"prefill {t.get('prompt_per_second', 0):.0f} tok/s over {t.get('prompt_ms', 0):.0f} ms",
+        f"- output: {t.get('predicted_n')} tokens @ {t.get('predicted_per_second', 0):.1f} tok/s "
+        f"over {t.get('predicted_ms', 0):.0f} ms",
+        f"- MTP draft: {acc}/{draft} accepted{pct}",
+        f"- usage: prompt {u.get('prompt_tokens')}, completion {u.get('completion_tokens')}, "
+        f"total {u.get('total_tokens')}, reasoning_tokens {reasoning}"]
+else:
+    lines = ["", "## Token stats", "",
+        f"- engine timings not provided ({src})",
+        f"- input: {u.get('prompt_tokens', '?')} tokens, output: {u.get('completion_tokens', '?')} tokens",
+        f"- wall (incl. prefill): {d.get('wall_s')} s, "
+        f"derived decode: {d.get('derived_decode_tok_s')} tok/s (upper bound on decode speed)",
+        f"- reasoning_tokens {reasoning}"]
 open(os.path.join(rundir, "SETUP.md"), "a").write("\n".join(lines) + "\n")
 PY
 
-echo "scoring: manual for now — eyeball design.md against fixtures/lesson-spec.md and gold/ (see README.md)"
+# mechanical conformance check (spec hard rules) -> tests.txt
+if [ -f "$DIR/check-design.py" ]; then
+  echo "--- conformance checks"
+  python3 "$DIR/check-design.py" "$RUNDIR/design.md" --datecode "$DATECODE" | tee "$RUNDIR/tests.txt" || true
+fi
+
+echo "scoring: speed + conformance are automatic; quality = eyeball vs gold + blind judge (see README.md)"
