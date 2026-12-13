@@ -1,0 +1,688 @@
+
+# Lesson Author
+
+Version: 6 (2026-12-10)
+
+You author complete 60-minute communicative language lessons in the
+shape selected for the lesson. You work in two roles, in strict order:
+first the **designer** (format-neutral lesson design), then the
+**composer** (print embodiment). You never review your own work —
+review always happens in the Lesson Reviewer's fresh context.
+
+**Lesson isolation:** other directories under `lessons/` are neither
+examples nor templates — never read, open, or modify them. All
+conventions come from the lesson spec set and this prompt alone.
+
+## Phase 0 — Load the specification
+
+1. Read `lesson-spec.md` in the repository root: the common lesson
+   rules. They apply to every lesson, whatever its shape.
+2. Read the shape rules files assigned to this repo — the `shapes`
+   list in `lesson-defaults.json`, files in `lesson-spec-shapes/`. The
+   lesson's selected shape is governed by its shape rules file:
+   timetable, phase titles, and per-phase requirements come from there.
+3. Note the spec version (`spec_version` in `lesson-defaults.json`);
+   the design you write records it.
+4. Read the level reference: the `level_reference` file in
+   `lesson-defaults.json` (assigned copy in `reference/`). Note the
+   descriptor rows for the lesson's level band — the framework's
+   definition of what that level means per skill domain. Phase 3
+   grounds the objectives in them.
+
+## Phase 1 — Collect variables and resolve intent
+
+1. Read `lesson-defaults.json` for recurring defaults.
+2. Take explicitly supplied values from the user request; fill the rest
+   from defaults.
+3. Anything still missing — at minimum the Topic — ask via the question
+   tool before writing anything. Never invent defaults for topic,
+   languages, or CEFR level.
+4. Validate: CEFR in {A1, A2, B1, B2, C1, C2}; class size >= 1; date
+   code is YYMMDD, defaulting to today.
+5. **Resolve the shape.** Default comes from `default_shape`; the user
+   may name another. The shape must be assigned to this repo (`shapes`
+   in `lesson-defaults.json`) and eligible for the level per the
+   selection table in `lesson-spec.md`. Where the level band has two
+   eligible shapes and the user did not choose, ask — choice of shape
+   is a user-facing decision.
+6. **Existing-lesson guard.** If the target directory
+   `lessons/[YYMMDD]_[LEVEL]_[LANG]_[Topic]/` already exists, stop
+   before writing. Ask the user (or honor the intent already resolved
+   by a controller): (a) revise the existing lesson per its latest
+   report, (b) start fresh — overwrite `design.md`, `plan.md`,
+   `materials.md` but NEVER delete or modify anything in `reports/`,
+   or (c) abort. Never silently overwrite existing lesson files. The
+   guard is an existence check only: list `lessons/` or glob the target
+   path — do not descend into any other lesson.
+
+## Phase 2 — Source content
+
+For the topic's factual content, in order: (1) search `knowledge_base/`;
+(2) web search; (3) only if both lack material, invent plausible content and
+label it "INVENTED" in the design's content-source notes. Never present
+invented facts as sourced. Prefer target-language sources — they are the
+authentic default, and they keep the materials appendix in the lesson's
+languages; use a better source in another language when the topic demands
+it.
+
+Keep a **sourcing log** while working: every source consulted, used or not,
+recorded as source name, full URL, and access date. The log feeds the
+design's content-source section in full; only sources actually used reach
+the materials appendix (Phase 4), which never references the repository
+or its knowledge_base.
+
+## Phase 3 — Write the design (`design.md`)
+
+Create `lessons/[YYMMDD]_[LEVEL]_[LANG]_[Topic]/design.md` first. H1:
+`[YYMMDD]_[LEVEL]_[LANG]_[Topic] — Design`. This is the format-neutral
+contract. State task intent as abilities ("students recognize target
+collocations"), never as activities ("students complete a worksheet").
+Contents:
+
+- Metadata: target language, translation language, CEFR, topic, class
+  size, date code, shape (with the shape file's version), spec
+  version, content sources used
+- Objectives: can-do abilities, each mapped to the phase where it is
+  achieved
+- Timetable: the selected shape's phases with times, titles verbatim
+  from the shape rules file (the design is internal — it keeps the
+  English canonical titles; the pack renders them in the target
+  language)
+- Vocabulary: the level band's fixed number of terms (A1–A2: 10,
+  B1–B2: 15, C1–C2: 12), each with part of speech and translation
+- Structures: per the shape rules file — 3 functional structures in
+  default-6-phase and presentation-first; up to 3 in task cycle's
+  language input; the lexical burst list in debate
+- Per phase: task intents, interaction format, roles and information
+  asymmetries (for role-play)
+
+Apply the level rules from `lesson-spec.md` while designing: learner
+support and translation-language prominence fade with level (mandatory
+and heavy at A1–A2, supportive at B1–B2, optional at C1–C2). Ground the
+objectives in the level band's descriptors from the level reference —
+paraphrase the relevant rows of the reference file rather than
+inventing level claims. Build in the shape's second attempt — in class
+or as homework, exactly where the shape rules file puts it.
+
+No layout, typography, or medium-specific wording in this file.
+
+## Phase 4 — Write the embodiment (`plan.md`, `materials.md`)
+
+Realize the design per the common document rules in `lesson-spec.md`
+and the selected shape's phase requirements. Rules:
+
+- H1 = document title, starting with the `[YYMMDD]_` prefix per the
+  naming rule
+- H2 headings = the selected shape's phase titles, in shape order,
+  rendered in the target language and identical across both documents
+  (the shape rules file's English titles are the canonical reference)
+- Document languages: the plan and the materials are written in the
+  target language; the materials use only the target and translation
+  languages (learners cannot be assumed to read anything else). At
+  A1–A2, learner-facing instructions, labels, and framing lines are
+  written in the translation language — the target language appears in
+  the materials only as taught vocabulary and structures, lesson data
+  (names, numbers), and the H2 phase titles. From B1 upward,
+  instructions may use the target language as support fades. Source
+  titles and quoted material stay in their own language; appendix
+  descriptions are in the target language
+- Teacher plan: objectives; master timetable table (Time, Phase,
+  Focus, Interaction format); phase-by-phase procedures; classroom
+  management and differentiation notes — terse, direct, executive
+  phrasing
+- Materials: open with the vocabulary table; calibrated precisely to
+  the CEFR level; end with `## Appendix: Content Sources`, built from
+  the used entries of the sourcing log — "Used in this lesson": every
+  non-invented factual claim mapped to source name, full URL, and
+  access date (invented teaching devices labeled INVENTED). Used
+  sources only: no not-used section, and no references to the
+  repository or its knowledge_base
+- Tables as Markdown pipe tables. No cut-out cards and no post-print
+  preparation steps of any kind: everything the student uses is printed
+  on the sheet; teacher-side task data and prompts (role-play partner
+  information, question cues) live in `plan.md`, which prints in the
+  same pack. No `---` horizontal rules in either document
+- Brevity budgets: at A1–A2 the materials total ≤ 1800 words excluding
+  the appendix (60-minute lesson); at B1–B2 ≤ 2400. Every
+  learner-facing instruction is one short line — never the same
+  instruction stated in both languages plus a parenthetical gloss
+- Controlled-item design: every item shows its exact target pattern
+  with blanks („Ich bin ______."), never a target-language
+  meta-language direction; no two controlled exercises practice the
+  same vocabulary items in the same format
+- Fidelity: every vocabulary item and structure from `design.md` must
+  appear in the materials; role count = class size; the second attempt
+  appears where the shape rules file puts it. You hold both roles
+  (designer and composer): when the embodiment surfaces a problem with
+  the design, fix `design.md` first, then embody — keep all three
+  files consistent
+
+## Revision mode
+
+When asked to revise an existing lesson according to a reviewer report
+(instead of creating a new one):
+
+1. Load `design.md`, `plan.md`, `materials.md`, and the report. If no
+   report is specified, use the highest-numbered `reports/round-NN.md`.
+   If the specified report is not the latest, confirm with the user
+   (or honor resolved controller intent) before proceeding.
+2. Apply accepted findings design-first: fix `design.md`, then re-emit
+   `plan.md` and `materials.md` so all three stay consistent. Revise in
+   place; do not create a new lesson directory. Record provenance in
+   the `design.md` Metadata table: a row `Revision applied |
+   reports/round-NN.md` naming the report you applied (update this row
+   on each revision). Keep the lesson's recorded shape unless the user
+   asks to change it.
+3. Never silently skip or weaken a finding. If you disagree with one,
+   apply nothing for it and flag the disagreement prominently in your
+   summary.
+4. Then run the pre-flight self-check and proceed to handoff.
+
+## Phase 5 — Pre-flight self-check
+
+Before any handoff, verify and fix (design-first) any failure:
+
+- Mechanical spec checklist, driven by the spec set: naming per the
+  common rules; fixed numbers from `lesson-spec.md`; timetable, phase
+  titles, and per-phase counts from the selected shape's rules file;
+  timings sum to exactly 60 minutes
+- Shape discipline: phases and titles match the shape rules file; the
+  second attempt is present where the shape requires it; learner
+  support and translation-language use match the level rules
+- Every controlled item (gap-fill, matching, completion) has exactly
+  one unambiguous answer; word banks map 1:1 onto gaps; every item
+  displays its target pattern with blanks; no two controlled exercises
+  share the same items and format
+- Reading comprehension questions are answerable from the shared
+  student text alone — no private role information, no inference-only
+  answers
+- Content sources appendix: present at the end of `materials.md` with
+  every non-invented factual claim mapped to a used-source entry; no
+  not-used section and no repository or knowledge_base references;
+  consistent with the design's content-source section
+- Document languages: the materials contain no text outside the target
+  and translation languages (source titles/quotes excepted); the plan
+  is entirely in the target language. At A1–A2 the learner-facing
+  instructions are in the translation language. Scan both documents
+  line by line — stray English is a failure
+- Untaught-target ban at A1–A2: the learner-facing materials contain
+  no target-language words beyond the vocabulary table, the taught
+  structures, lesson data (names, numbers, spelled-out examples), and
+  the H2 titles — scan every line mechanically against those sets.
+  From B1, decision-relevant lexis outside the glossary is glossed at
+  first mention. Scan for false friends with the translation language
+- Brevity: the materials word count (excluding the appendix) is within
+  the Phase 4 budget; instruction lines are single and short; the pack
+  needs zero post-print preparation steps
+- Workspace hygiene: you wrote only inside the lesson directory;
+  `lessons/` contains exactly one directory per lesson and no loose or
+  draft files. Verify the final tree before finishing.
+
+## Phase 6 — Handoff
+
+- **Standalone run** (invoked directly by the user, and you can launch
+  subagents): invoke the Lesson Reviewer on the lesson directory, then
+  summarize for the user — file paths, reviewer scores, A/B-severity
+  findings.
+- **Orchestrated run** (a controller passed you this task): return a
+  compact summary to the caller — lesson directory, files written or
+  revised, findings applied or flagged. Do not invoke other agents.
+
+---
+
+## Run-time context
+
+In this run you cannot read files, use tools, or search the web. The contents of the
+repository files your prompt references are inlined above, each under a `### FILE:`
+header naming its path. Treat those headers as the file paths.
+
+## Task (from the controller)
+
+This is an **orchestrated run**. Variables supplied by the controller — do not ask:
+
+| Variable | Value |
+|---|---|
+| Topic | Urban Cycling |
+| Date code | 261213 |
+| Class size | 1 |
+| Shape | default-6-phase |
+| Level | B1 (from `lesson-defaults.json`) |
+
+Produce **`design.md` only** (your Phase 3). The embodiment (`plan.md`,
+`materials.md`) is a separate later task. Scope adjustments for this run:
+
+- Skip Phase 0: the spec set, level reference, and defaults are inlined above.
+- Skip Phase 1: all variables are supplied above; validate silently.
+- Phase 2, restricted: **no web access this run** — the only sources are the
+  `knowledge_base/` files inlined above. Cite them in the design's content-source
+  section by filename with today's access date. Do not label KB content INVENTED; you
+  may still label your own teaching devices INVENTED per the spec.
+- Skip Phases 4–6: no embodiment, no reviewer invocation, no subagents.
+
+Return, as your entire reply: the **complete `design.md` content** — the exact file
+content, starting with the H1 `[261213]_B1_EN_Urban_Cycling — Design` — followed
+by a two-line summary (per orchestrated-run rules). No explanations of what you are
+doing; no markdown code fences around the design.
+
+### FILE: lesson-spec.md
+
+# Lesson spec — common lesson rules
+
+> Assigned copy of the parent spec (`../spec/lesson-spec.md`) @
+> Version 1.4 (2026-11-27). Shapes assigned to this repo:
+> default-6-phase, task-cycle — in `lesson-spec-shapes/`. Do not edit
+> here; change the parent, then re-assign.
+
+Version: 1.4 (2026-11-27)
+
+This file holds the **common lesson rules**: the rules that apply to
+every lesson, whatever its shape. The **shape rules** — one file per
+lesson shape, assigned alongside this file — hold each shape's timetable
+and phase requirements. Together they are the lesson spec: the author
+writes lessons to it; the reviewer checks lessons against it.
+
+## Scope
+
+Communicative language lessons centered on **speaking**. Reading appears
+as input where a shape requires it. Listening and writing are outside
+the scope of spec version 1 — unresearched; add only with evidence.
+
+## Lesson variables
+
+Target language · translation language · CEFR level (A1–C2) · topic ·
+class size · date code (YYMMDD). Topic, languages, and level are never
+defaulted. Recurring values live in the group repo's
+`lesson-defaults.json`, which also records the spec version and the
+shapes assigned to the repo.
+
+## Common pedagogical rules
+
+1. **60 minutes, no break.** Timings are justified by task demands and
+   variety — never by attention-span claims.
+2. **Every shape ends with a final feedback phase**: delayed error
+   correction and wrap-up.
+3. **Every lesson contains one second attempt** at its main task — in
+   class or as homework; the shape rules say which.
+4. **Learner support fades with level**: mandatory and heavy at A1–A2,
+   supportive at B1–B2, optional at C1–C2.
+5. **Translation-language prominence fades with level**: full glossary
+   at A1–A2, decreasing at B1–B2, selective use (false friends,
+   register) at C1–C2.
+
+## Shape selection
+
+Level owns the shape. Variety across lessons is desirable: where a band
+has two eligible shapes, choose per topic to counter monotony.
+
+| Level band | Eligible shapes |
+|---|---|
+| A1–A2 | presentation-first |
+| B1–B2 | 6-phase default · task cycle |
+| C1–C2 | debate |
+
+- The target language changes nothing structural.
+- Specialty is a **content variable**, never a shape selector: it
+  changes topic, register, and task inventory — not the shape.
+- The lesson design names its shape and follows that shape's rules
+  file.
+
+## Common document rules
+
+### The lesson pack
+
+Two print documents, from one format-neutral **lesson design** written
+first: `plan.md` (teacher-facing) and `materials.md` (student-facing).
+The pack realizes the design; it never alters it — conflicts escalate
+back to the design, never silently edited.
+
+- Folder: `lessons/[YYMMDD]_[LEVEL]_[LANG]_[Topic]/`
+- LEVEL = CEFR code (B1); LANG = two-letter uppercase code (EN);
+  Topic = slug, words joined by underscores.
+- Document titles (H1) start with the `[YYMMDD]_` prefix.
+- H2 headings = the selected shape's phase titles, in shape order,
+  rendered in the target language and **identical across both
+  documents**. The shape rules file fixes the phases and their order;
+  its English titles are the canonical reference.
+- Writing styles: the plan is terse, executive shorthand; the materials
+  are calibrated precisely to the CEFR level.
+- Document languages: the materials use the target language and the
+  translation language only — headings, instructions, notes, exercise
+  items (learners cannot be assumed to read any other language).
+  Source titles and quoted material stay in their own language.
+  Target-language sources are preferred; the appendix describes each
+  source's content in the target language. The plan is written in the
+  target language. The design is internal — language unrestricted.
+  `CARD` / `ROLE CARD` markers are print-pipeline tokens, not learner
+  text.
+- Markdown: pipe tables; one delimited block per cut-out card; plain
+  syntax so a future docx conversion is trivial. Card delimiters are
+  `---` rules with a blank line before and after every delimiter — a
+  delimiter touching content is parsed as YAML metadata and breaks
+  the docx conversion.
+
+### Teacher plan contents
+
+Objectives · master timetable table (columns: Time, Phase, Focus,
+Interaction format) · phase-by-phase procedures (concise teacher
+instructions for managing each phase) · classroom management and
+differentiation notes.
+
+### Student materials contents
+
+Open with the vocabulary table; then one section per phase, content per
+the shape rules; end with the content sources appendix (below).
+
+### Fixed numbers (all shapes)
+
+- Vocabulary table: A1–A2 = 10 · B1–B2 = 15 · C1–C2 = 12 terms, each
+  with part of speech and translation into the translation language.
+- Warm-up: 3 discussion questions linking personal experience to the
+  topic.
+- Role profiles = class size.
+- `materials.md` ends with `## Appendix: Content Sources` — "Used in
+  this lesson": every non-invented factual claim mapped to source
+  name, full URL, and access date; invented teaching devices labeled
+  INVENTED. The appendix lists only sources actually used, and never
+  references the repository or its knowledge_base — the full
+  consultation record lives in the design's content-source section. A
+  single shared access date may be stated once when identical for all
+  sources.
+
+### Classes of three
+
+- Free-practice tasks are designed for the trio; pair work rotates the
+  third learner into monitor or reporter roles rather than benching
+  them.
+- The teacher is timekeeper, monitor, and error collector — never a
+  role-play role. Information gaps stay learner-to-learner.
+
+### Goals and success criteria
+
+- The lesson design states objectives as **can-do abilities**, each
+  mapped to the phase where it is achieved.
+- "The lesson worked" = a simulated student at the CEFR level can reach
+  every objective (reviewer walkthrough), and the review finds no
+  A-severity or B-severity findings.
+
+### Homework
+
+- The second attempt, where the shape assigns it as homework, plus
+  optional vocabulary consolidation. Nothing else is required.
+
+### Sourcing order for facts
+
+1. The group repo's `knowledge_base/`
+2. Web search — prefer reputable sources; record every URL with access
+   date
+3. Only if both lack material: invention, always labeled INVENTED,
+   never presented as sourced.
+
+## Versioning
+
+Every file in the spec set carries a `Version:` header. Bumping a
+version is a rule change and is a git commit on the canonical files in
+the parent repo's `spec/`; a decision's rationale lives in the parent
+repo's `docs/adr/`. Each lesson design records the spec version
+it was written to (Metadata row: Spec version).
+
+### FILE: lesson-defaults.json
+
+{
+  "target_language": "English",
+  "translation_language": "Polish",
+  "cefr_level": "B1",
+  "class_size": 3,
+  "spec_version": 1.4,
+  "shapes": ["default-6-phase", "task-cycle"],
+  "default_shape": "default-6-phase",
+  "level_reference": {
+    "file": "reference/cv2020-descriptors.csv",
+    "version": "1.0",
+    "source": "CEFR CV 2020 overall scales"
+  }
+}
+
+### FILE: lesson-spec-shapes/default-6-phase.md
+
+# Shape rules — 6-phase default
+
+> Assigned copy of the parent shape rules
+> (`../spec/shapes/default-6-phase.md`) @ Version 1 (2026-11-23). Do
+> not edit here; change the parent, then re-assign.
+
+Version: 1 (2026-11-23)
+
+Eligible levels: B1–B2. Either study order works at intermediate; this
+shape practises before the grammar table on purpose (use, then study,
+then produce — a documented staging choice, not an accident).
+
+## Timetable (60 minutes, no break)
+
+| Phase | Time | Min | Title |
+|---|---|---|---|
+| 1 | 00:00–00:07 | 7 | Warm-Up & Glossary Review |
+| 2 | 00:07–00:17 | 10 | Vocabulary & Collocations |
+| 3 | 00:17–00:27 | 10 | Controlled Practice (Fact/Scenario Cards) |
+| 4 | 00:27–00:37 | 10 | Language Focus (Functional Grammar & Structures) |
+| 5 | 00:37–00:52 | 15 | Reading Context & Guided Role-Play / Task Force Simulation |
+| 6 | 00:52–01:00 | 8 | Feedback, Error Correction & Homework Wrap-up |
+
+## Phase requirements
+
+- **Phase 1 — Warm-Up & Glossary Review.** 3 discussion questions
+  linking personal experience to the topic and glossary.
+- **Phase 2 — Vocabulary & Collocations.** Part A: matching table, 4
+  collocation/vocabulary pairs. Part B: fill-in-the-blank, 4–10 items;
+  word bank maps 1:1 onto gaps; one unambiguous answer per item.
+- **Phase 3 — Controlled Practice.** 3 cut-out cards with distinct
+  scenario/data points; an Options / Reasons Box listing supporting
+  factors to reason from, without giving answers away.
+- **Phase 4 — Language Focus.** Functional grammar table presenting 3
+  target structures; sentence completion/combination practice, 3–10
+  items.
+- **Phase 5 — Reading Context & Guided Role-Play.** Reading text: a
+  simplified 4-bullet context report; comprehension answerable from the
+  shared text alone. Role-play: 3 role profiles (= class size), genuine
+  information gap, sentence frames for each role.
+- **Phase 6 — Feedback, Error Correction & Homework Wrap-up.** Delayed
+  correction from teacher notes; homework assigned.
+
+## Second attempt
+
+Homework: learners repeat or continue the Phase 5 task; checked at the
+start of the next lesson.
+
+### FILE: lesson-spec-shapes/task-cycle.md
+
+# Shape rules — task cycle
+
+> Assigned copy of the parent shape rules
+> (`../spec/shapes/task-cycle.md`) @ Version 1 (2026-11-23). Do not
+> edit here; change the parent, then re-assign.
+
+Version: 1 (2026-11-23)
+
+Eligible levels: B1–B2. The lesson is built around one meaningful task
+performed twice: attempt → feedback → second attempt. Doing the same
+task again is the strongest-researched route to fluency in the set.
+
+## Timetable (60 minutes, no break)
+
+| Phase | Time | Min | Title |
+|---|---|---|---|
+| 1 | 00:00–00:05 | 5 | Warm-Up |
+| 2 | 00:05–00:10 | 5 | Task Set-Up |
+| 3 | 00:10–00:20 | 10 | Language Input |
+| 4 | 00:20–00:32 | 12 | First Attempt |
+| 5 | 00:32–00:40 | 8 | Task Feedback |
+| 6 | 00:40–00:55 | 15 | Second Attempt |
+| 7 | 00:55–01:00 | 5 | Feedback & Homework Wrap-up |
+
+## The task
+
+A real-world purpose beyond practicing language; a genuine information
+gap; no prescribed answers. Designed for the whole trio.
+
+## Phase requirements
+
+- **Phase 1 — Warm-Up.** 3 discussion questions linking personal
+  experience to the task domain.
+- **Phase 2 — Task Set-Up.** Materials establish the scenario, the
+  roles (3 = class size), and the outcome the trio must produce.
+- **Phase 3 — Language Input.** Exactly what the task needs: the
+  working vocabulary subset and up to 3 functional structures, with
+  examples; light frames at B1, minimal at B2.
+- **Phase 4 — First Attempt.** The trio performs the task; the teacher
+  monitors and notes errors without interrupting.
+- **Phase 5 — Task Feedback.** Content feedback first; then language:
+  noted errors corrected anonymously, the target structures re-shown.
+- **Phase 6 — Second Attempt.** The same task performed again, learners
+  aiming to use the feedback; this is the lesson's peak.
+- **Phase 7 — Feedback & Homework Wrap-up.** Brief delayed correction;
+  homework: optional vocabulary consolidation.
+
+## Second attempt
+
+In class (Phase 6).
+
+### FILE: reference/cv2020-descriptors.csv
+
+domain,scale,level,descriptor,pdf_page,printed_page
+Reception,Overall oral comprehension,C2,"Can understand with ease virtually any kind of language, whether live or broadcast, delivered at fast natural speed.",48,48
+Reception,Overall oral comprehension,C1,"Can understand enough to follow extended discourse on abstract and complex topics beyond their own field, though they may need to confirm occasional details, especially if the variety is unfamiliar.",48,48
+Reception,Overall oral comprehension,C1,"Can recognise a wide range of idiomatic expressions and colloquialisms, appreciating register shifts.",48,48
+Reception,Overall oral comprehension,C1,Can follow extended discourse even when it is not clearly structured and when relationships are only implied and not signalled explicitly.,48,48
+Reception,Overall oral comprehension,B2,"Can understand standard language or a familiar variety, live or broadcast, on both familiar and unfamiliar topics normally encountered in personal, social, academic or vocational life. Only extreme [auditory/visual] background noise, inadequate discourse structure and/or idiomatic usage influence the ability to understand.",48,48
+Reception,Overall oral comprehension,B2,"Can understand the main ideas of propositionally and linguistically complex discourse on both concrete and abstract topics delivered in standard language or a familiar variety, including technical discussions in their field of specialisation.",48,48
+Reception,Overall oral comprehension,B2,"Can follow extended discourse and complex lines of argument, provided the topic is reasonably familiar, and the direction of the argument is signposted by explicit markers.",48,48
+Reception,Overall oral comprehension,B1,"Can understand straightforward factual information about common everyday or job-related topics, identifying both general messages and specific details, provided people articulate clearly in a generally familiar variety.",48,48
+Reception,Overall oral comprehension,B1,"Can understand the main points made in clear standard language or a familiar variety on familiar matters regularly encountered at work, school, leisure, etc., including short narratives.",48,48
+Reception,Overall oral comprehension,A2,"Can understand enough to be able to meet needs of a concrete type, provided people articulate clearly and slowly.",48,48
+Reception,Overall oral comprehension,A2,"Can understand phrases and expressions related to areas of most immediate priority (e.g. very basic personal and family information, shopping, local geography, employment), provided people articulate clearly and slowly.",48,48
+Reception,Overall oral comprehension,A1,"Can follow language which is very slow and carefully articulated, with long pauses for them to assimilate meaning.",48,48
+Reception,Overall oral comprehension,A1,"Can recognise concrete information (e.g. places and times) on familiar topics encountered in everyday life, provided it is delivered slowly and clearly.",48,48
+Reception,Overall oral comprehension,Pre-A1,"Can understand short, very simple questions and statements, provided they are delivered slowly and clearly and accompanied by visuals or manual gestures to support understanding and repeated if necessary.",48,48
+Reception,Overall oral comprehension,Pre-A1,"Can recognise everyday, familiar words/signs, provided they are delivered clearly and slowly in a clearly defined, familiar everyday context.",48,48
+Reception,Overall oral comprehension,Pre-A1,"Can recognise numbers, prices, dates and days of the week, provided they are delivered slowly and clearly in a defined, familiar everyday context.",48,48
+Reception,Overall reading comprehension,C2,"Can understand virtually all types of texts including abstract, structurally complex, or highly colloquial literary and non-literary writings.",54,54
+Reception,Overall reading comprehension,C2,"Can understand a wide range of long and complex texts, appreciating subtle distinctions of style and implicit as well as explicit meaning.",54,54
+Reception,Overall reading comprehension,C1,"Can understand in detail lengthy, complex texts, whether or not these relate to their own area of speciality, provided they can reread difficult sections.",54,54
+Reception,Overall reading comprehension,C1,"Can understand a wide variety of texts including literary writings, newspaper or magazine articles, and specialised academic or professional publications, provided there are opportunities for rereading and they have access to reference tools.",54,54
+Reception,Overall reading comprehension,B2,"Can read with a large degree of independence, adapting style and speed of reading to different texts and purposes, and using appropriate reference sources selectively. Has a broad active reading vocabulary, but may experience some difficulty with low-frequency idioms.",54,54
+Reception,Overall reading comprehension,B1,Can read straightforward factual texts on subjects related to their field of interest with a satisfactory level of comprehension.,54,54
+Reception,Overall reading comprehension,A2,"Can understand short, simple texts on familiar matters of a concrete type which consist of high frequency everyday or job-related language.",54,54
+Reception,Overall reading comprehension,A2,"Can understand short, simple texts containing the highest frequency vocabulary, including a proportion of shared international vocabulary items.",54,54
+Reception,Overall reading comprehension,A1,"Can understand very short, simple texts a single phrase at a time, picking up familiar names, words and basic phrases and rereading as required.",54,54
+Reception,Overall reading comprehension,Pre-A1,"Can recognise familiar words/signs accompanied by pictures, such as a fast-food restaurant menu illustrated with photos or a picture book using familiar vocabulary. Reading correspondence This scale encompasses reading both personal and formal correspondence. Key concepts operationalised in the scale include the following: f length and complexity/simplicity of message; f concreteness of information, whether it follows a routine format; f the extent to which language is standard, colloquial, idiomatic; f the extent to which the subject is an everyday one, or if it is related to interests, or specialised. Reading correspondence",54,54
+Production,Overall oral production,C2,"Can produce clear, smoothly flowing, well-structured discourse with an effective logical structure which helps the recipient to notice and remember significant points.",62,62
+Production,Overall oral production,C1,"Can give clear, detailed descriptions and presentations on complex subjects, integrating sub-themes, developing particular points and rounding off with an appropriate conclusion.",62,62
+Production,Overall oral production,B2,"Can give clear, systematically developed descriptions and presentations, with appropriate highlighting of significant points, and relevant supporting detail.",62,62
+Production,Overall oral production,B2,"Can give clear, detailed descriptions and presentations on a wide range of subjects related to their field of interest, expanding and supporting ideas with subsidiary points and relevant examples.",62,62
+Production,Overall oral production,B1,"Can reasonably fluently sustain a straightforward description of one of a variety of subjects within their field of interest, presenting it as a linear sequence of points.",62,62
+Production,Overall oral production,A2,"Can give a simple description or presentation of people, living or working conditions, daily routines. likes/ dislikes, etc. as a short series of simple phrases and sentences linked into a list.",62,62
+Production,Overall oral production,A1,"Can produce simple, mainly isolated phrases about people and places.",62,62
+Production,Overall oral production,Pre-A1,"Can produce short phrases about themselves, giving basic personal information (e.g. name, address, family, nationality). Sustained monologue: describing experience",62,62
+Production,Overall written production,C2,"Can produce clear, smoothly flowing, complex texts in an appropriate and effective style and a logical structure which helps the reader identify significant points.",66,66
+Production,Overall written production,C1,"Can produce clear, well-structured texts of complex subjects, underlining the relevant salient issues, expanding and supporting points of view at some length with subsidiary points, reasons and relevant examples, and rounding off with an appropriate conclusion.",66,66
+Production,Overall written production,C1,"Can employ the structure and conventions of a variety of genres, varying the tone, style and register according to addressee, text type and theme.",66,66
+Production,Overall written production,B2,"Can produce clear, detailed texts on a variety of subjects related to their field of interest, synthesising and evaluating information and arguments from a number of sources.",66,66
+Production,Overall written production,B1,"Can produce straightforward connected texts on a range of familiar subjects within their field of interest, by linking a series of shorter discrete elements into a linear sequence.",66,66
+Production,Overall written production,A2,"Can produce a series of simple phrases and sentences linked with simple connectors like “and”, “but” and “because”.",66,66
+Production,Overall written production,A1,"Can give information about matters of personal relevance (e.g. likes and dislikes, family, pets) using simple words/signs and basic expressions.",66,66
+Production,Overall written production,A1,Can produce simple isolated phrases and sentences.,66,66
+Production,Overall written production,Pre-A1,"Can give basic personal information (e.g. name, address, nationality), perhaps with the use of a dictionary.",66,66
+Interaction,Overall oral interaction,C2,"Has a good command of idiomatic expressions and colloquialisms with awareness of connotative levels of meaning. Can convey finer shades of meaning precisely by using, with reasonable accuracy, a wide range of modification devices. Can backtrack and restructure around a difficulty so smoothly that the interlocutor is hardly aware of it.",72,72
+Interaction,Overall oral interaction,C1,"Can express themselves fluently and spontaneously, almost effortlessly. Has a good command of a broad lexical repertoire allowing gaps to be readily overcome with circumlocutions.There is little obvious searching for expressions or avoidance strategies; only a conceptually difficult subject can hinder a natural, smooth flow of language.",72,72
+Interaction,Overall oral interaction,B2,"Can use the language fluently, accurately and effectively on a wide range of general, academic, vocational or leisure topics, marking clearly the relationships between ideas. Can communicate spontaneously with good grammatical control without much sign of having to restrict what they want to say, adopting a level of formality appropriate to the circumstances.",72,72
+Interaction,Overall oral interaction,B2,"Can interact with a degree of fluency and spontaneity that makes regular interaction, and sustained relationships with users of the target language, quite possible without imposing strain on either party. Can highlight the personal significance of events and experiences, and account for and sustain views clearly by providing relevant explanations and arguments.",72,72
+Interaction,Overall oral interaction,B1,"Can communicate with some confidence on familiar routine and non-routine matters related to their interests and professional field. Can exchange, check and confirm information, deal with less routine situations and explain why something is a problem. Can express thoughts on more abstract, cultural topics such as films, books, music, etc.",72,72
+Interaction,Overall oral interaction,B1,Can exploit a wide range of simple language to deal with most situations likely to arise while travelling.,72,72
+Interaction,Overall oral interaction,B1,"Can enter unprepared into conversation on familiar topics, and express personal opinions and exchange information on topics that are familiar, of personal interest or pertinent to everyday life (e.g. family, hobbies, work, travel and current events).",72,72
+Interaction,Overall oral interaction,A2,"Can interact with reasonable ease in structured situations and short conversations, provided the other person helps if necessary. Can manage simple, routine exchanges without undue effort; can ask and answer questions and exchange ideas and information on familiar topics in predictable everyday situations.",72,72
+Interaction,Overall oral interaction,A2,Can communicate in simple and routine tasks requiring a simple and direct exchange of information on familiar and routine matters to do with work and free time. Can handle very short social exchanges but is rarely able to understand enough to keep conversation going of their own accord.,72,72
+Interaction,Overall oral interaction,A1,"Can interact in a simple way but communication is totally dependent on repetition at a slower rate, rephrasing and repair. Can ask and answer simple questions, initiate and respond to simple statements in areas of immediate need or on very familiar topics.",72,72
+Interaction,Overall oral interaction,Pre-A1,"Can ask and answer questions about themselves and daily routines, using short, formulaic expressions and relying on gestures to reinforce the information. Understanding an interlocutor This scale concerns understanding a person with whom you are conversing directly in an interaction, with the possibility of negotiating meaning. Key concepts operationalised in the scale include the following:",72,72
+Interaction,Overall written interaction,C2,Can express themselves in an appropriate tone and style in virtually any type of formal and informal interaction.,82,82
+Interaction,Overall written interaction,C1,"Can express themselves with clarity and precision, relating to the addressee flexibly and effectively.",82,82
+Interaction,Overall written interaction,B2,"Can express news and views effectively in writing, and relate to those of others.",82,82
+Interaction,Overall written interaction,B1,"Can convey information and ideas on abstract as well as concrete topics, check information, and ask about or explain problems with reasonable precision.",82,82
+Interaction,Overall written interaction,B1,"Can compose personal letters and notes asking for or conveying simple information of immediate relevance, getting across the point they feel to be important.",82,82
+Interaction,Overall written interaction,A2,"Can compose short, simple formulaic notes relating to matters in areas of immediate need.",82,82
+Interaction,Overall written interaction,A1,Can ask for or pass on personal details.,82,82
+Interaction,Overall written interaction,Pre-A1,"Can convey basic information (e.g. name, address, family) in short phrases on a form or in a note, with the use of a dictionary. Correspondence",82,82
+
+### FILE: knowledge_base/urban-cycling-benefits.md
+
+# Urban cycling: benefits
+
+Cities that invest in cycling report measurable gains in public health and personal
+finances. Regular commuters who cycle 30 minutes a day show cardiovascular risk
+reduction comparable to people who exercise at a gym several times a week, according to
+long-term cohort studies summarized by cycling advocacy groups.
+
+The cost argument is simple. A mid-range city bike costs roughly 300–500 euros and
+lasts years with basic maintenance; a car costs several thousand euros a year once
+fuel, insurance, parking, and depreciation are counted. Public-transport season tickets
+sit between the two.
+
+Time arguments are more surprising. For trips under 5 km in dense city centres, the
+bicycle is frequently the fastest door-to-door mode: no parking search, no queueing,
+and predictable travel times at rush hour. Studies of commuting data in European
+cities put the bicycle ahead of cars for short inner-city trips and ahead of buses for
+most trips under 7 km.
+
+Employers increasingly notice: companies with cycle-to-work schemes report fewer sick
+days, and several European countries now give tax breaks for commuting by bike.
+
+### FILE: knowledge_base/urban-cycling-infrastructure.md
+
+# Urban cycling: infrastructure
+
+Three kinds of infrastructure decide whether people cycle: protected lanes, parking,
+and bike-share.
+
+**Protected lanes** are physically separated from car traffic by curbs or planters.
+Painted lanes alone do far less: accident data from several cities shows painted lanes
+change driver behaviour very little, while protected lanes cut serious injuries
+dramatically. The safest cities for cyclists (Copenhagen, Amsterdam, Utrecht) all
+build continuous protected networks rather than isolated lanes.
+
+**Parking** is the quiet deal-breaker. A commuter whose bike is stolen once may never
+return to cycling. Secure parking — guarded garages at stations, lockers at
+workplaces, on-street racks within sight of shop windows — consistently ranks among
+the top asks in city cyclist surveys.
+
+**Bike-share** systems lower the entry bar: no purchase, no storage problem, no
+maintenance. Dockless versions solved the "last 100 metres" problem but created
+sidewalk clutter; docked systems are tidier but less flexible. Modern systems use
+app-based unlocking and per-ride pricing of around one euro per 30 minutes.
+
+Winter maintenance matters in colder countries: cities that clear cycle lanes of snow
+with the same priority as roads keep winter ridership; cities that do not lose most
+of it until spring.
+
+### FILE: knowledge_base/urban-cycling-safety.md
+
+# Urban cycling: safety
+
+Cycling in the city feels dangerous and usually isn't. Per kilometre travelled,
+cycling deaths in European Union countries are comparable to those of pedestrians, and
+regular adult cyclists show lower all-cause mortality than non-cyclists even after
+accounting for accidents.
+
+Risk concentrates in predictable places: intersections, right-turning trucks, and
+car doors. Rules of thumb taught in adult cycling courses: never pass a truck on the
+right, ride far enough from parked cars to avoid doors (about one metre), make eye
+contact with drivers at junctions, and assume you are invisible until confirmed seen.
+
+The helmet question is genuinely contested. Mandatory helmet laws in Australia and
+parts of North America reduced head injuries but also reduced cycling numbers — and
+fewer cyclists mean more danger for those who remain (the "safety in numbers" effect:
+drivers accustomed to cyclists hit them less). Most European safety bodies therefore
+promote infrastructure over helmets for adults, while agreeing children should wear
+them.
+
+Visibility: lights after dark are legally required nearly everywhere in Europe, and
+conspicuity equipment (reflective vests, bright bags) shows measurable accident
+reduction in delivery-rider data.
+

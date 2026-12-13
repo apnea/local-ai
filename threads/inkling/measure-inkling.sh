@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fast-profile measurement for the Strata stack test (Inkling-2-Mini SQ-10, GTX 1070).
 # Uses the engine's own timings from the OpenAI-compatible API, not wall-clock.
-# Always dumps the raw request/response as plain text to notes/runs/<UTC>-<label>/.
+# Always dumps the raw request/response as plain text to its runs/ dir: runs/<UTC>-<label>/.
 # Usage: inkling/measure-inkling.sh [label]     e.g. inkling/measure-inkling.sh R1
 set -euo pipefail
 
@@ -10,7 +10,7 @@ KEY=$(docker exec strata strata launch --show-key --preset docker 2>/dev/null | 
 [ -n "$KEY" ] || { echo "could not fetch API key" >&2; exit 1; }
 
 CFG=$(docker exec strata sh -c 'env | grep -E "^(FAMILY|MODEL|CONTEXT|KV|DRAFTING|STRATA_SET|TUNE|RETUNE)=" | sort' 2>/dev/null | tr '\n' ' ')
-RUNDIR="$HOME/src/local-ai/notes/runs/$(date -u +%Y%m%dT%H%M%SZ)-${LABEL}"
+RUNDIR="$HOME/src/local-ai/threads/inkling/runs/$(date -u +%Y%m%dT%H%M%SZ)-${LABEL}"
 mkdir -p "$RUNDIR"
 
 python3 - "$KEY" "$RUNDIR" "$LABEL" "$CFG" <<'PY'

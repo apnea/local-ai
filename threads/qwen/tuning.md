@@ -17,7 +17,7 @@ https://drive.google.com/file/d/1QZ0lNw2ffv-vqKfHJu4O2fH627Dfntvv/view — the s
 the methodology, the comparable per-card numbers, and the flag rows): one **≈10k-token
 unique-prompt prefill** (synthetic records, protocol-style), then **4 × 500-token writes**
 as conversation continuations (cached 10k prefix), engine-reported timings, temperature 0,
-warmup discarded, raw dumps to `notes/runs/<UTC>-Qn/`.
+warmup discarded, raw dumps to `runs/<UTC>-Qn/`.
 
 ## Iteration matrix
 
@@ -36,7 +36,7 @@ Decision rule: keep a flag on >5% decode improvement (re-run if within noise); d
 
 Config (from the live preset, dumped per run): `--kv fp16 --spec 2 --max-context 32768 --prefill 4096 --vram-reserve-mib 512 --expert-cache auto`, no `--mtp` (draft layer absent), lookup drafting active.
 
-Methodology note: the first Q0 attempt used a 20,949-token prompt (record token estimate was 2x off); the script was corrected to 525 records ≈ 10,025 tokens and Q0 re-run clean. The 21k runs (`notes/runs/20261209T09{2710,2959?}Z-Q0`) agree with the clean runs on decode.
+Methodology note: the first Q0 attempt used a 20,949-token prompt (record token estimate was 2x off); the script was corrected to 525 records ≈ 10,025 tokens and Q0 re-run clean. The 21k runs (`runs/20261209T09{2710,2959?}Z-Q0`) agree with the clean runs on decode.
 
 | run | prefill @10k (tok/s) | write mean (tok/s) | writes (ind.) |
 |---|---|---|---|

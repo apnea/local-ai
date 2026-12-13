@@ -11,9 +11,9 @@ the **teaching repo's** lesson production system (`~/src/teaching`).
 
 **Experiment thread**:
 One self-contained exploration: a question, its own **measure script** or eval fixtures,
-its own **tuning log** in `notes/<thread>/`, and its own **run label** letter; closed
+its own **tuning log** in `threads/<thread>/`, and its own **run label** letter; closed
 when the tuning log records its conclusion. Cross-thread material belongs in
-`notes/surveys/`, not in any thread.
+`surveys/`, not in any thread.
 _Avoid_: project, phase (Phase A/B was the pre-glossary name for the first two threads)
 
 **Run label**:
@@ -22,14 +22,14 @@ The short per-thread prefix+number naming a config variant in run dumps and resu
 _Avoid_: run id, experiment number
 
 **Tuning log**:
-The per-thread record at `notes/<thread>/tuning.md`: iteration matrix, per-step results,
+The per-thread record at `threads/<thread>/tuning.md`: iteration matrix, per-step results,
 verdicts, and an end-of-thread summary. The canonical conclusion; run dumps are only
 evidence.
 _Avoid_: notes file, journal
 
 **Measure script**:
 A thread's repeatable measurement harness: fixed prompts/tasks, fixed methodology,
-engine-reported numbers, temperature 0, warmup discarded, raw dumps to `notes/runs/`.
+engine-reported numbers, temperature 0, warmup discarded, raw dumps to the thread's `runs/`.
 _Avoid_: benchmark script, tester
 
 ### Measurement discipline

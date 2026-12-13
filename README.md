@@ -16,18 +16,23 @@ follow: *"Six small GPUs with Qwen 4 35B-A3B: the test sheet"* (Weights & Wonder
   (`STRATA_API_KEY=...`, never committed). Two containers, one shared volume:
   `strata-qwen4-mtp-on` (port 8080, MTP draft layer) and `strata-qwen4-mtp-off`
   (port 8081, baseline); run one at a time.
-- `inkling/measure-inkling.sh` — Phase A measurement script (Inkling-2-Mini SQ-10):
-  fixed prompts (chat / code / ~1k-token prefill) at temperature 0, engine-side
-  tok/s + draft acceptance, raw dumps to `notes/runs/<UTC>-<label>/`.
-- `qwen/measure-qwen.sh` — Phase B measurement script (Qwen4-35B-A3B), following the
-  "Six small GPUs with Qwen 4 35B-A3B: the test sheet" methodology (Weights & Wonders,
-  [PDF](https://drive.google.com/file/d/1QZ0lNw2ffv-vqKfHJu4O2fH627Dfntvv/view)): one
-  10k-token empty-cache prefill + 4×500-token writes (2 prose / 2 code), mean of the four.
-- `harness/` — generic quality-test harness: same coding task to the local container
+- `threads/` — one self-contained directory per **experiment thread** (see
+  `GLOSSARY.md`): scripts, fixtures, tuning log, run dumps, conclusions all live
+  together. Generic top-level artifacts are what threads share.
+- `harness/` — shared quality-test harness: same coding task to the local container
   and to an OpenCode agent, both scored against pre-written tests.
   Run: `harness/run-harness.sh <task> [--port 8080] [--label L]`.
-- `notes/` — tuning logs (`inkling-tuning.md`, `qwen4-tuning.md`), research notes
-  (`model-candidates.md`, `embedding-serving.md`), raw run dumps (`runs/`).
+- `surveys/` — cross-thread research notes (candidate surveys, serving research).
+- `models/` — model weights (gitignored).
+- `GLOSSARY.md` — the vocabulary: thread, run label, tuning log, candidate, judge.
+
+### Thread index
+
+| thread | status | question | start here |
+|---|---|---|---|
+| `threads/inkling/` | closed | which engine flags speed up Inkling-2-Mini on this box | `tuning.md` |
+| `threads/qwen/` | closed | best Qwen4-35B-A3B config on this box | `tuning.md` |
+| `threads/lesson-author/` | active | sweet-spot local model for the teaching repo's lesson **Author** role | `README.md` |
 
 ## Managing the containers
 
@@ -67,8 +72,8 @@ curl -s http://127.0.0.1:8080/v1/chat/completions -H "Authorization: Bearer $KEY
 Measurements and quality contests:
 
 ```bash
-qwen/measure-qwen.sh Qx 8080 strata-qwen4-mtp-on      # perf profile (10k read + 4x500 writes)
-harness/run-harness.sh <task> --port 8080             # quality contest vs an OpenCode agent
+threads/qwen/measure-qwen.sh Qx 8080 strata-qwen4-mtp-on   # perf profile (10k read + 4x500 writes)
+harness/run-harness.sh <task> --port 8080                  # quality contest vs an OpenCode agent
 ```
 
 After editing the compose `environment:` of a service, `docker compose up -d <service>`
@@ -117,4 +122,4 @@ Consequences:
 
 The Qwen4-35B-A3B class of MoE models runs on small GPUs by keeping most expert weights
 in system RAM, which makes RAM bandwidth and engine tuning the interesting variables.
-See `notes/` for the measurements and conclusions so far.
+See each thread's `tuning.md` (thread index above) for the measurements and conclusions so far.

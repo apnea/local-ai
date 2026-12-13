@@ -5,7 +5,7 @@
 #   - Writing: FOUR answers of 500 tokens each — two prose, two code — mean of the four;
 #     each a fresh conversation, one request at a time.
 #   - Context window 32,768. Thinking off, temperature 0. Warmup request discarded.
-# Raw request/response dumped to notes/runs/<UTC>-<label>/.
+# Raw request/response dumped to runs/<UTC>-<label>/.
 #
 # Usage: qwen/measure-qwen.sh <label> [port] [container]
 #        e.g. qwen/measure-qwen.sh Q0 8081 strata-qwen4-mtp-off
@@ -42,7 +42,7 @@ ENGINE_ARGS=$(echo "$MODEL_CFG" | sed -n 2p)
 DRAFT_LINE=$(echo "$MODEL_CFG" | sed -n 3p)
 [ -n "$MODEL" ] || MODEL="qwen4-35b-a3b"
 
-RUNDIR="$HOME/src/local-ai/notes/runs/$(date -u +%Y%m%dT%H%M%SZ)-${LABEL}"
+RUNDIR="$HOME/src/local-ai/threads/qwen/runs/$(date -u +%Y%m%dT%H%M%SZ)-${LABEL}"
 mkdir -p "$RUNDIR"
 
 python3 - "$KEY" "$RUNDIR" "$LABEL" "$MODEL" "$PORT" "$ENGINE_ARGS" "$DRAFT_LINE" <<'PY'

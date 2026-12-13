@@ -1,0 +1,14 @@
+{
+  "target_language": "English",
+  "translation_language": "Polish",
+  "cefr_level": "B1",
+  "class_size": 3,
+  "spec_version": 1.4,
+  "shapes": ["default-6-phase", "task-cycle"],
+  "default_shape": "default-6-phase",
+  "level_reference": {
+    "file": "reference/cv2020-descriptors.csv",
+    "version": "1.0",
+    "source": "CEFR CV 2020 overall scales"
+  }
+}

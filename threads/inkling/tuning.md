@@ -129,4 +129,4 @@ What mattered: **DFlash 2 speculative decoding, forced past the engine's VRAM-fi
 Caveat: the forced-on drafter contradicts the engine's fit heuristic — if a future engine update tightens the veto, re-check that `STRATA_INK_DRAFTER=dflash2` still forces it. Acceptance is temperature-sensitive: these numbers are temperature 0; at higher temperatures acceptance (and the gain) will shrink.
 
 ---
-*Raw outputs in `notes/runs/*-R*/`. Next: Phase B — Qwen4-35B-A3B (see `notes/qwen4-tuning.md`).*
+*Raw outputs in `runs/`. Next: Phase B — Qwen4-35B-A3B (see `../qwen/tuning.md`).*
