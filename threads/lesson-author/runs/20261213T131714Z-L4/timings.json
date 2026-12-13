@@ -1,0 +1,18 @@
+{
+  "timings": {
+    "prompt_n": 10184,
+    "predicted_n": 1604,
+    "prompt_ms": 123.706,
+    "predicted_ms": 65554.386,
+    "prompt_per_second": 82324.2203288442,
+    "predicted_per_second": 24.468233140037345
+  },
+  "usage": {
+    "prompt_tokens": 10184,
+    "completion_tokens": 1604,
+    "total_tokens": 11788
+  },
+  "wall_s": 65.8,
+  "derived_decode_tok_s": 24.4,
+  "stats_source": "ollama native /api/chat (think:false)"
+}

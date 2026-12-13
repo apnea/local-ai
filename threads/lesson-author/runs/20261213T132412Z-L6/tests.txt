@@ -1,0 +1,26 @@
+FAIL H1 naming  [first line: '[261213]_B1_EN_Coffee_Culture — Design']
+FAIL metadata: target language
+FAIL metadata: translation language
+FAIL metadata: cefr
+FAIL metadata: class size
+FAIL metadata: date code
+FAIL metadata: shape
+FAIL metadata: spec version
+FAIL metadata: content sources
+PASS timetable title verbatim: Warm-Up & Glossary Review…
+PASS timetable title verbatim: Vocabulary & Collocations…
+PASS timetable title verbatim: Controlled Practice (Fact/Scen…
+PASS timetable title verbatim: Language Focus (Functional Gra…
+PASS timetable title verbatim: Reading Context & Guided Role-…
+PASS timetable title verbatim: Feedback, Error Correction & H…
+PASS timetable: 6 phases
+PASS timetable: minutes sum to 60
+FAIL vocabulary: 15 terms (B1)  [found 0 data rows]
+PASS vocabulary: Polish glosses present (soft)
+PASS structures: >= 3 listed
+FAIL objectives: >= 5 mapped to phases  [found 1]
+PASS content sources cite coffee-culture-brewing.md
+PASS content sources cite coffee-culture-history.md
+PASS content sources cite coffee-culture-social.md
+
+13/24 checks passed
