@@ -85,6 +85,9 @@ unclean shutdown is cleared with:
 `docker run --rm -v local-ai_strata-data:/data ghcr.io/niko1221/strata:latest-cuda12 \
   strata launch --stop --preset <preset-name>`.
 
+GPU/model-serving gotchas (VRAM placement, SELinux mounts, llama.cpp flags, ollama
+thinking models): see `docs/ops-gotchas.md` before running any new engine or container.
+
 ## Where the models are, and what containers exist
 
 Containers are disposable process wrappers — they contain **no model data**. Model

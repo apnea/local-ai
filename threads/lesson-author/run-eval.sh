@@ -167,6 +167,14 @@ else:
     text = resp["choices"][0]["message"].get("content", "")
     src = "engine timings" if t else "usage only (derived speed)"
 pred_n = t.get("predicted_n") or u.get("completion_tokens") or 0
+if not text.strip():
+    print("ERROR: empty content — reasoning-only output (thinking not disabled for this "
+          "backend?) or the model produced nothing within max_tokens; nothing to evaluate",
+          file=sys.stderr)
+    sys.exit(3)
+if len(text.strip()) < 1000:
+    print(f"WARNING: suspiciously short content ({len(text.strip())} chars) — possible "
+          f"truncation or format collapse; conformance results will reflect it")
 json.dump({"timings": t, "usage": u, "wall_s": round(wall, 1),
            "derived_decode_tok_s": round(pred_n / wall, 1) if wall and pred_n else None,
            "stats_source": src},
@@ -218,6 +226,14 @@ PY
 if [ -f "$DIR/check-design.py" ]; then
   echo "--- conformance checks"
   python3 "$DIR/check-design.py" "$RUNDIR/design.md" --datecode "$DATECODE" | tee "$RUNDIR/tests.txt" || true
+fi
+
+# provenance: record the placement the model actually ran with (ollama only)
+if [ "$BACKEND" = "ollama" ]; then
+  placement=$(docker exec ollama ollama ps 2>/dev/null | grep -F "$MODEL" || true)
+  if [ -n "$placement" ]; then
+    printf -- "- placement at finish: %s\n" "$(echo "$placement" | tr -s ' ' | cut -d' ' -f4-)" >> "$RUNDIR/SETUP.md"
+  fi
 fi
 
 echo "scoring: speed + conformance are automatic; quality = eyeball vs gold + blind judge (see README.md)"

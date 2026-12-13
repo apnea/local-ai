@@ -9,6 +9,23 @@ COMPOSE="$HOME/src/local-ai/docker-compose.yml"
 FAILED=()
 step() { echo; echo "=== $1"; }
 
+placement_guard() {  # $1 = ollama tag; stop everything, warm up, report placement
+  echo "--- placement guard: $1"
+  for m in $(docker exec ollama ollama list 2>/dev/null | tail -n +2 | awk '{print $1}'); do
+    docker exec ollama ollama stop "$m" 2>/dev/null || true
+  done
+  sleep 3
+  if ! docker exec ollama ollama run "$1" "Reply with the single word: ready" >/dev/null 2>&1; then
+    echo "WARN: warm-up request failed for $1"; FAILED+=("warmup:$1"); return 1
+  fi
+  line=$(docker exec ollama ollama ps 2>/dev/null | grep -F "$1" || true)
+  echo "placement: $(echo "$line" | tr -s ' ' | cut -d' ' -f4-)"
+  cpu=$(echo "$line" | grep -oE '[0-9]+%/[0-9]+% CPU/GPU' | grep -oE '^[0-9]+' || true)
+  if [ -n "$cpu" ] && [ "$cpu" -ge 10 ]; then
+    echo "WARN: $1 loaded ${cpu}% on CPU — decode will be RAM-bound; placement is load-time-only, free VRAM and re-load for a fair screen"
+  fi
+}
+
 step "preflight (downloads present, no strata-based runs here)"
 docker exec ollama ollama list 2>/dev/null | grep -q 'qwen3.5:9b'    || FAILED+=("preflight: qwen3.5:9b missing from ollama")
 docker exec ollama ollama list 2>/dev/null | grep -q 'gemma4:12b'   || FAILED+=("preflight: gemma4:12b missing from ollama")
@@ -24,12 +41,14 @@ step "stop Strata incumbent (frees the GPU)"
 docker compose -f "$COMPOSE" stop strata-qwen4-mtp-on || FAILED+=("stop-strata")
 
 step "L4: Qwen3.5-9B via ollama"
-"$T/serves/ollama-32k.sh" qwen3.5:9b qwen3.5:9b-16k || FAILED+=("mk-qwen32k")
+"$T/serves/ollama-32k.sh" qwen3.5:9b qwen3.5:9b-16k || FAILED+=("mk-qwen16k")
+placement_guard qwen3.5:9b-16k || true
 "$T/run-eval.sh" --backend ollama --api-model qwen3.5:9b-16k --label L4 || FAILED+=("L4-run")
 docker exec ollama ollama stop qwen3.5:9b-16k 2>/dev/null || true
 
 step "L6: Gemma 4 12B via ollama"
-"$T/serves/ollama-32k.sh" gemma4:12b gemma4:12b-16k || FAILED+=("mk-gemma32k")
+"$T/serves/ollama-32k.sh" gemma4:12b gemma4:12b-16k || FAILED+=("mk-gemma16k")
+placement_guard gemma4:12b-16k || true
 "$T/run-eval.sh" --backend ollama --api-model gemma4:12b-16k --label L6 || FAILED+=("L6-run")
 docker exec ollama ollama stop gemma4:12b-16k 2>/dev/null || true
 

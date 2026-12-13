@@ -5,8 +5,13 @@ Checks the hard rules of the fixture spec (default-6-phase, B1, class size 1,
 Coffee Culture) that can be verified without an LLM. Soft checks (Polish
 diacritics) are marked. Prints PASS/FAIL lines (harness style) and exits 1 on
 any FAIL. Full spec: run-env/lesson-spec.md, run-env/lesson-spec-shapes/.
+
+Self-test: `check-design.py --selftest` validates the checker against two known
+baselines — the gold pack must fail exactly its 4 documented divergences, and
+the incumbent L2 run must pass 24/24. Run after any change to the checks.
 """
 import argparse
+import os
 import re
 import sys
 
@@ -23,12 +28,6 @@ KB_FILES = [
     "coffee-culture-history.md",
     "coffee-culture-social.md",
 ]
-
-results = []
-
-
-def check(name, ok, detail=""):
-    results.append((name, ok, detail))
 
 
 def section(text, heading_re):
@@ -51,19 +50,21 @@ def table_rows(block):
     return rows
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("design")
-    ap.add_argument("--datecode", default="261213")
-    a = ap.parse_args()
-    text = open(a.design).read()
+def run_checks(design_path, datecode):
+    """Return the list of (name, ok, detail) for one design file."""
+    results = []
+
+    def check(name, ok, detail=""):
+        results.append((name, ok, detail))
+
+    text = open(design_path).read()
     lines = text.splitlines()
 
     # 1. H1 naming (spec: [YYMMDD]_B1_EN_[Topic] — Design, em dash)
-    expected_h1 = f"# {a.datecode}_B1_EN_Coffee_Culture — Design"
+    expected_h1 = f"# {datecode}_B1_EN_Coffee_Culture — Design"
     check(
         "H1 naming",
-        lines and lines[0].strip() == expected_h1,
+        bool(lines) and lines[0].strip() == expected_h1,
         f"first line: {lines[0].strip()!r}" if lines else "empty file",
     )
 
@@ -73,7 +74,7 @@ def main():
         ("translation language", r"polish"),
         ("cefr", r"\bB1\b"),
         ("class size", r"\b1\b"),
-        ("date code", a.datecode),
+        ("date code", datecode),
         ("shape", r"default-6-phase"),
         ("spec version", r"\d"),
         ("content sources", r"\S"),
@@ -88,7 +89,7 @@ def main():
 
     # 3. Timetable: 6 canonical titles verbatim, minutes sum to 60
     for t in TITLES:
-        check(f"timetable title verbatim: {t[:30]}…", re.escape(t) and re.search(re.escape(t), text) is not None)
+        check(f"timetable title verbatim: {t[:30]}…", re.search(re.escape(t), text) is not None)
     tt = section(text, "timetable") or ""
     mins = [int(m) for m in re.findall(r"\|\s*\d\s*\|\s*\d{2}:\d{2}\s*[–-]\s*\d{2}:\d{2}\s*\|\s*(\d+)\s*\|", tt)]
     check("timetable: 6 phases", len(mins) == 6, f"found {len(mins)} phase rows")
@@ -125,6 +126,10 @@ def main():
     for f in KB_FILES:
         check(f"content sources cite {f}", f in text)
 
+    return results
+
+
+def report(results):
     fails = 0
     for name, ok, detail in results:
         tag = "PASS" if ok else "FAIL"
@@ -132,6 +137,57 @@ def main():
             fails += 1
         print(f"{tag} {name}" + (f"  [{detail}]" if detail and not ok else ""))
     print(f"\n{len(results) - fails}/{len(results)} checks passed")
+    return fails
+
+
+# (relative path, datecode, exact set of expected FAILED check names)
+SELFTEST_CASES = [
+    (
+        "gold/261124_B1_EN_Coffee_Culture/design.md",
+        "261124",
+        {
+            "metadata: class size",  # gold was authored at class size 3
+            "content sources cite coffee-culture-brewing.md",  # gold is web-sourced
+            "content sources cite coffee-culture-history.md",
+            "content sources cite coffee-culture-social.md",
+        },
+    ),
+    ("runs/20261213T112741Z-L2/design.md", "261213", set()),  # incumbent: 24/24
+]
+
+
+def selftest():
+    here = os.path.dirname(os.path.abspath(__file__))
+    ok = True
+    for rel, dc, expected in SELFTEST_CASES:
+        path = os.path.join(here, rel)
+        if not os.path.exists(path):
+            print(f"SELFTEST SKIP {rel} (missing)")
+            ok = False
+            continue
+        results = run_checks(path, dc)
+        failed = {name for name, good, _ in results if not good}
+        if failed == expected:
+            print(f"SELFTEST PASS {rel} ({len(results) - len(failed)}/{len(results)}, "
+                  f"expected fails: {sorted(failed) or 'none'})")
+        else:
+            print(f"SELFTEST FAIL {rel}\n  unexpected fails: {sorted(failed - expected)}\n"
+                  f"  expected-but-passing: {sorted(expected - failed)}")
+            ok = False
+    return ok
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("design", nargs="?")
+    ap.add_argument("--datecode", default="261213")
+    ap.add_argument("--selftest", action="store_true")
+    a = ap.parse_args()
+    if a.selftest:
+        sys.exit(0 if selftest() else 1)
+    if not a.design:
+        ap.error("design path required (or --selftest)")
+    fails = report(run_checks(a.design, a.datecode))
     sys.exit(1 if fails else 0)
 
 
