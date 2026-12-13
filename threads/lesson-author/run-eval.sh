@@ -107,16 +107,45 @@ req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",
     headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
 t0 = time.time()
 resp = json.load(urllib.request.urlopen(req, timeout=1800))
-t = resp["timings"]
+t = resp.get("timings", {})
+u = resp.get("usage", {})
+json.dump({"timings": t, "usage": u},
+          open(os.path.join(rundir, "timings.json"), "w"), indent=2)
 text = resp["choices"][0]["message"].get("content", "")
-print(f"decode={t.get('predicted_per_second',0):.1f} tok/s  "
-      f"(prompt_n={t.get('prompt_n')}, predicted_n={t.get('predicted_n')})  wall={time.time()-t0:.1f}s")
+draft = t.get("draft_n", 0)
+acc = t.get("draft_n_accepted", 0)
+print(f"input: {t.get('prompt_n')} tok (cache {t.get('cache_n', 0)}, "
+      f"prefill {t.get('prompt_per_second', 0):.0f} tok/s / {t.get('prompt_ms', 0):.0f} ms)  "
+      f"output: {t.get('predicted_n')} tok @ {t.get('predicted_per_second', 0):.1f} tok/s / "
+      f"{t.get('predicted_ms', 0):.0f} ms  "
+      f"MTP accepted: {acc}/{draft}" + (f" ({100*acc/draft:.0f}%)" if draft else "") + "  "
+      f"wall={time.time()-t0:.1f}s")
 open(os.path.join(rundir, "raw_answer.txt"), "w").write(text)
 # the design should be bare markdown; strip one wrapping fence if the model added one
 m = re.search(r"^```(?:markdown)?\s*\n(.*?)\n```\s*$", text.strip(), re.S)
 design = m.group(1) if m else text.strip()
 open(os.path.join(rundir, "design.md"), "w").write(design + "\n")
 print(f"design.md: {len(design)} chars")
+PY
+
+# append the per-run token stats to SETUP.md
+python3 - "$RUNDIR" <<'PY'
+import json, sys, os
+rundir = sys.argv[1]
+d = json.load(open(os.path.join(rundir, "timings.json")))
+t, u = d.get("timings", {}), d.get("usage", {})
+reasoning = (u.get("completion_tokens_details") or {}).get("reasoning_tokens")
+draft, acc = t.get("draft_n", 0), t.get("draft_n_accepted", 0)
+pct = f" ({100*acc/draft:.0f}%)" if draft else ""
+lines = ["", "## Token stats", "",
+    f"- input: {t.get('prompt_n')} tokens (prefix-cache hits: {t.get('cache_n', 0)}), "
+    f"prefill {t.get('prompt_per_second', 0):.0f} tok/s over {t.get('prompt_ms', 0):.0f} ms",
+    f"- output: {t.get('predicted_n')} tokens @ {t.get('predicted_per_second', 0):.1f} tok/s "
+    f"over {t.get('predicted_ms', 0):.0f} ms",
+    f"- MTP draft: {acc}/{draft} accepted{pct}",
+    f"- usage: prompt {u.get('prompt_tokens')}, completion {u.get('completion_tokens')}, "
+    f"total {u.get('total_tokens')}, reasoning_tokens {reasoning}"]
+open(os.path.join(rundir, "SETUP.md"), "a").write("\n".join(lines) + "\n")
 PY
 
 echo "scoring: manual for now — eyeball design.md against fixtures/lesson-spec.md and gold/ (see README.md)"
