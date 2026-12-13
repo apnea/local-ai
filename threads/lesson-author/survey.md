@@ -153,3 +153,27 @@ issue #970, github.com/docker/model-runner) — local builds must set `-DCMAKE_C
   faster than English under quantization (redai.pl: Bielik Q8 7.23 vs Q4 6.80 average).
 - Whether GLM-5.3-Flash judges Polish-containing lesson material consistently (position-swap agreement rate)
   against the existing reviewer reports before it arbitrates the A/B comparisons.
+
+## Appendix: candidate links (added 2026-12-13 for exploration)
+
+| Candidate | Model / download page | Evidence & extras |
+|---|---|---|
+| Qwen3.5-9B | huggingface.co/Qwen/Qwen3.5-9B (card carries IFEval/MultiChallenge/INCLUDE tables) · ollama `qwen3.5:9b` | MTP GGUFs benchmarked on a GTX 1070 FE: github.com/s1mply-parad0x1cal/llama-cpp-sm61-optimizations |
+| Bielik-11B-v3.2-Instruct | huggingface.co/speakleash/Bielik-11B-v3.2-Instruct (gated) · DFlash2 drafter GGUF: huggingface.co/speakleash/Bielik-11B-v3.2-DFlash2-GGUF | PLCC leaderboard: huggingface.co/spaces/sdadas/plcc · size conflict: llmconfigurator.com/en/models/bielik/bielik-11b-v3-2 vs krakowiak.eu/frontier-labs/bielik/bielik-11b-v3.2-instruct · Polish suite: redai.pl/lab/modele-obslugujace-jezyk-polski-rtx-5090 · terms: bielik.ai/en/terms/ |
+| Gemma 4 12B | huggingface.co/google/gemma-4-12B · ollama `gemma4:12b` | benchmark table incl. MRCR: ollama.com/MobiusDevelopment/gemma-4-12b-it-qat-q4_0-gguf |
+| Gemma 4 26B A4B | ollama.com/library/gemma4 (readme has MMMLU/MRCR table) | llama.cpp CUDA-graphs +40% on Pascal MoE: github.com/ggml-org/llama.cpp/pull/27721 |
+| crownelius-writer 12B | huggingface.co/ewald1976/gemma-4-12b-crownelius-writer (GGUFs by mradermacher) | base card: Gemma 4 12B above |
+| Qwen4-35B-A3B (incumbent) | huggingface.co/Qwen/Qwen4-35B-A3B · github.com/QwenLM/Qwen4 | PLCC row measured 2026-12-05 on the sdadas/plcc leaderboard |
+| Ling-3.2-Air SQ-96 | inclusionAI family on HF; Strata family docs local: `~/src/Strata/docs/ling32_family.py` | fit lines: `~/src/Strata/docs/SETTINGS.md:861`, `ling32_fit.py` |
+| Ozan-v1-12B (rejected; slop methodology) | huggingface.co/arbazsiddiqui/Ozan-v1-12B-GGUF | slop/repetition measurement — cheap judge-free checks worth porting |
+
+Benchmark / judge sources: PLCC leaderboard huggingface.co/spaces/sdadas/plcc ·
+EQ-Bench CW v3 methodology eqbench.com/about.html + github.com/EQ-bench/creative-writing-bench ·
+MultiChallenge labs.scale.com/leaderboard/multichallenge + benchleader.com/benchmarks/scale_multichallenge ·
+EN/PL comparison syntalith.ai/en/blog/qwen3-8-vs-bielik-and-pllum ·
+ollama sm_61 prebuild risk github.com/docker/model-runner/issues/970 ·
+MT-Bench arxiv.org/abs/2306.05685 · JudgeLM arxiv.org/abs/2310.17631
+
+Licensing flag (2026-12-13): Bielik's terms of use (v1.1, bielik.ai/en/terms/) ban
+processing personal data and cover fine-tuned versions. Harmless for this thread's
+fixtures; a wall if a Bielik-authored pipeline ever touches real student context.

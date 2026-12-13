@@ -13,7 +13,10 @@ Labels are claimed here before use; the run dir + SETUP.md carry the specifics.
 | L1 | done (superseded) | incumbent Qwen4-35B-A3B, single-shot, **Urban Cycling** fixture — kept as datapoint; topic superseded same day |
 | L2 | planned | incumbent reference row re-run: same model + conditions, **Coffee Culture** fixture (matches gold's topic) |
 | L3 | planned | reference row: Inkling-2-Mini SQ-10, same single-shot conditions (needs its container back) |
-| L4+ | unclaimed | quick screens / full matrix per the survey shortlist |
+| L4 | planned | quick screen: **Qwen3.5-9B** (shortlist #1) via ollama |
+| L5 | planned | quick screen: **Bielik-11B-v3.2-Instruct** (shortlist #2) via llama.cpp |
+| L6 | planned | quick screen: **Gemma 4 12B** (shortlist #3) via ollama |
+| L7+ | unclaimed | further screens / full matrix on survivors |
 
 Decision 2026-12-13: eval topic switched from Urban Cycling to Coffee Culture — same
 subject as the gold pack — so the interim human eyeball (the only quality instrument
