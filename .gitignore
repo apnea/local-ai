@@ -1,5 +1,7 @@
 .env
 .opencode/
+__pycache__/
+*.pyc
 *.log
 
 models/
