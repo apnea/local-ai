@@ -58,12 +58,13 @@ issue #970, github.com/docker/model-runner) — local builds must set `-DCMAKE_C
    PLCC 53.17 for Qwen3.8 (syntalith.ai/en/blog/qwen3-8-vs-bielik-and-pllum, Dec 2026). MTP drafting on a 1070 is
    benchmarked by the sm_61 patch suite ("Qwen3.5-9B-MTP" on GTX 1070 FE, github.com/s1mply-parad0x1cal/llama-cpp-sm61-optimizations).
    → **18-28 tok/s E**; not a Strata family (families: DOCKER.md:142) — serve via ollama/llama.cpp.
-2. **Bielik-11B-v3.2-Instruct** (llama.cpp; official GGUF, Q4_K_M ~6.7GB E — repo file sizes conflict between
-   6.7GB (llmconfigurator.com/en/models/bielik/bielik-11b-v3-2) and 8.9GB (krakowiak.eu/frontier-labs/bielik/bielik-11b-v3.2-instruct), verify on disk) —
+2. **Bielik-11B-v3.2-Instruct** (llama.cpp; official GGUF, Q4_K_M — on disk 2026-12-13: **6.41 GB** (6412.6M), settling the
+   conflicting 6.7GB (llmconfigurator.com/en/models/bielik/bielik-11b-v3-2) vs 8.9GB (krakowiak.eu/frontier-labs/bielik/bielik-11b-v3.2-instruct) claims) —
    the Polish ceiling: PLCC **77** (2026-12-02) vs incumbent Qwen4-35B-A3B's 59.67 and Qwen3.8's 53.17
    (syntalith.ai, same page); 56 languages, Polish-focused CPT on 500B tokens, SFT 26M + GRPO RL
-   (hf.co/speakleash/Bielik-11B-v3.2-Instruct); 32K context budget (card's vLLM/decision sections); Apache-2.0 but
-   **gated download** (accept-conditions wall on the HF repo). Ships a **DFlash2 drafter GGUF** for llama.cpp
+   (hf.co/speakleash/Bielik-11B-v3.2-Instruct); 32K context budget (card's vLLM/decision sections); Apache-2.0; the
+   main model repo is gated, but the GGUF repo (`Bielik-11B-v3.2-Instruct-GGUF`, gated: false, verified 2026-12-13)
+   downloads anonymously — shipped a **DFlash2 drafter GGUF** for llama.cpp
    `--spec-type draft-dflash` (hf.co/speakleash/Bielik-11B-v3.2-DFlash2-GGUF) — whether llama.cpp's dflash path
    runs on sm_61 is **unverified** (Strata's needs sm_75+, QWEN4_35B.md:299). → **18-25 tok/s E**. Risk: English
    prose/spec-compliance unbenchmarked (IFEval not published); 5th place overall of 150 models on a 20-task Polish
