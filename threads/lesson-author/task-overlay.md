@@ -18,7 +18,7 @@ This is an **orchestrated run**. Variables supplied by the controller — do not
 
 | Variable | Value |
 |---|---|
-| Topic | Urban Cycling |
+| Topic | Coffee Culture |
 | Date code | {{DATECODE}} |
 | Class size | 1 |
 | Shape | default-6-phase |

@@ -88,7 +88,7 @@ cat > "$RUNDIR/SETUP.md" <<EOF
 - mode: single-shot (author-prompt.md v-see-file + inlined run-env + task-overlay.md)
 - temperature: 0, thinking: $THINKING, max_tokens: $MAX_TOKENS
 - sourcing: knowledge_base fixtures only, no web (task-overlay.md)
-- variables: per task-overlay.md (topic Urban Cycling; date code $DATECODE; class size 1)
+- variables: topic and class size per task-overlay.md; date code $DATECODE
 - prompt: $(wc -c < "$RUNDIR/prompt.txt") bytes
 EOF
 echo "run: $RUNDIR  (container=$CONTAINER  model=$MODEL  port=$PORT  thinking=$THINKING)"

@@ -18,8 +18,10 @@ reference row: reconsider once a local incumbent clears the speed bar.
 - **Run environment** (`run-env/`): mirrors a lesson repo exactly as the Author prompt
   names it — `lesson-spec.md`, `lesson-spec-shapes/`, `lesson-defaults.json`,
   `reference/cv2020-descriptors.csv`, `knowledge_base/` (synthesized fixture texts on
-  Urban Cycling, labeled as such; real spec changes must be re-copied from the sandbox),
-  empty `lessons/`.
+  Coffee Culture, labeled as such; real spec changes must be re-copied from the
+  sandbox), empty `lessons/`. Topic matches the gold pack deliberately (see
+  `gold/README.md`); the original Urban Cycling fixture was superseded 2026-12-13 and
+  its L1 run kept as a datapoint.
 - **Author prompt** (`author-prompt.md`): verbatim copy of the sandbox's Lesson Author
   agent prompt (`~/src/teaching/sandbox/.opencode/agent/lesson-author.md`, v6,
   2026-12-10); re-copy when teaching updates it.

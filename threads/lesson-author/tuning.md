@@ -10,19 +10,26 @@ Labels are claimed here before use; the run dir + SETUP.md carry the specifics.
 
 | label | status | what it is |
 |---|---|---|
-| L1 | done | incumbent reference row: Qwen4-35B-A3B (MTP-on stack), single-shot, design-only |
-| L2 | planned | reference row: Inkling-2-Mini SQ-10, same single-shot conditions (needs its container back) |
-| L3+ | unclaimed | quick screens / full matrix per the survey shortlist |
+| L1 | done (superseded) | incumbent Qwen4-35B-A3B, single-shot, **Urban Cycling** fixture — kept as datapoint; topic superseded same day |
+| L2 | planned | incumbent reference row re-run: same model + conditions, **Coffee Culture** fixture (matches gold's topic) |
+| L3 | planned | reference row: Inkling-2-Mini SQ-10, same single-shot conditions (needs its container back) |
+| L4+ | unclaimed | quick screens / full matrix per the survey shortlist |
+
+Decision 2026-12-13: eval topic switched from Urban Cycling to Coffee Culture — same
+subject as the gold pack — so the interim human eyeball (the only quality instrument
+until the judge exists) compares like with like. Contamination risk (anchoring on
+gold's choices) is handled by candidates never seeing gold and blind judging later.
+Fixture content will not match gold's web sources; compare structure and pedagogy.
 
 ## Current findings (updated 2026-12-13)
 
 1. **Pipeline works end to end**: single-shot Author eval (prompt assembly → local
    Strata API → design.md dump) ran clean on the incumbent.
-2. **Speed**: L1 decoded at **34.0 tok/s** — clears the ≥15 tok/s bar; the cloud
+2. **Speed**: L1 34.0 / L2 29.2 tok/s — clears the ≥15 tok/s bar; the cloud
    reference row is now permissible per the sequencing decision (not yet run).
-3. **Quality**: no verdict yet. L1's design looks structurally conformant (correct H1,
-   complete metadata, KB citations, 15 B1 vocab terms) but has **not** been eyeballed
-   by Pete nor judged. No cross-model comparison exists (one run, one model).
+3. **Quality**: no verdict yet. L2 (Coffee Culture, same topic as gold) awaits Pete's
+   eyeball; structure conformant in the same way as L1 (complete metadata, KB
+   citations, correct H1). No cross-model comparison exists.
 4. **Comparability warning**: the gold pack is **not** a fair comparator (see
    `gold/README.md`): different topic, spec version (1.1 vs fixture 1.4), class size
    (3 vs 1), sourcing (web vs KB-only), pipeline (agentic + 2 review rounds vs
@@ -32,7 +39,16 @@ Labels are claimed here before use; the run dir + SETUP.md carry the specifics.
 
 | run | model | mode | decode | verdict |
 |---|---|---|---|---|
-| L1 (20261213T095216Z) | Qwen4-35B-A3B UD-Q4_K_XL (incumbent) | single-shot | 34.0 tok/s | pending Pete eyeball + judge |
+| L1 (20261213T095216Z) | Qwen4-35B-A3B UD-Q4_K_XL (incumbent) | single-shot | 34.0 tok/s | Urban Cycling datapoint (topic superseded) |
+| L2 (20261213T112741Z) | Qwen4-35B-A3B UD-Q4_K_XL (incumbent) | single-shot | 29.2 tok/s | pending Pete eyeball + judge |
+
+### L2 — 2026-12-13, `runs/20261213T112741Z-L2/`
+
+Same conditions as L1 (see its block), changed: **Coffee Culture fixture** (3 KB docs
+synthesized to match gold's subject; content differs from gold's web sources by
+design), topic per overlay. Cold prefix cache — the honest timings: 29.2 tok/s decode,
+prompt 10,196 tokens prefill, wall 136.0s. Output: design.md 10,573 chars, cites all
+three KB files.
 
 ### L1 — 2026-12-13, `runs/20261213T095216Z-L1/`
 
