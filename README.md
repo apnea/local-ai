@@ -36,8 +36,9 @@ follow: *"Six small GPUs with Qwen 4 35B-A3B: the test sheet"* (Weights & Wonder
 
 ## Managing the containers
 
-Only **one** Strata container may run at a time (one 8GB GPU; each loaded engine pins VRAM).
-A container explicitly stopped stays stopped across host reboots (`unless-stopped` policy).
+Only **one** Strata container may run at a time — each loaded engine pins VRAM
+(see `docs/ops-gotchas.md`). A container explicitly stopped stays stopped across host
+reboots (`unless-stopped` policy).
 
 ```bash
 # start / stop / switch

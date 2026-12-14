@@ -13,3 +13,10 @@ Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `
 ### Domain docs
 
 Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
+
+## Experiment gates
+
+Scaffolding and execution are separate gates: present the finished setup and wait for
+an explicit go before executing anything that loads models, starts/stops containers,
+or runs measurement batches. Read `docs/ops-gotchas.md` (VRAM, mounts, engine flags)
+before any such run.
