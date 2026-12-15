@@ -59,3 +59,5 @@ cited evidence — **uncertain on Pascal specifically**). Migration: low-moderat
 swap; `/v1/embeddings` is OpenAI-compatible so most clients need only a base-URL change. Keep the
 580-driver legacy branch and a CUDA ≤12.9-based image. If the GPU must stay free for the LLM, TEI (CPU
 build) is the best pure-CPU alternative.
+
+Follow-up: investigate claims by https://resources.criodo.com/tested/fastembed-benchmark for cpu only embedding to save GPU RAM
