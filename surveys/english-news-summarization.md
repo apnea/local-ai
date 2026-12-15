@@ -300,6 +300,55 @@ summaries + JSON extraction → LightRAG index on qwen3-embedding → one theme 
 - Dedup thresholds on OUR feeds: calibrate the MinHash b/r + Jaccard point and the snippet-embedding cosine cut on a
   labeled sample (items 6.4–6.6 give starting points, not answers).
 
+## Design notes (discussion-derived, 2026-12-15 — NOT measured, no experiment thread yet)
+
+Everything below came out of pipeline discussion, not runs. No run label claimed, no verdicts; treat as
+candidate designs to be proven by the minimal-viable-slice above before anything is trusted.
+
+### 7.1 Graph staleness — unaddressed failure mode for the accumulate-forever design
+
+Two decay mechanisms the survey body does not cover:
+
+1. **Hub condensation**: high-degree entities (Fed, named politicians) accrue edges from every article
+   regardless of story relevance; Leiden partitions on connectivity, so mega-hubs weld unrelated
+   story-clusters or bloat one community; similarity retrieval gets dominated by historically dense nodes.
+   Structurally the graph-level version of §5.7's "majority bias toward frequent info".
+2. **Fact staleness / no truth-maintenance**: GraphRAG and LightRAG assert relations with no versioning or
+   expiry — "X is CEO of Y" extracted in 2024 sits next to the 2026 correction as two equally-weighted
+   edges. Entity dedup merges names, never reconciles contradictions.
+
+Mitigation sketch (design only): carry article date onto entities/relations as assertion-time (provenance
+already requires article IDs); recency weighting at query time (cosine × recency prior or window filter);
+Leiden + community reports over a recent window only, with the all-time graph reachable via entity-level
+lookup; cold-archive entities/relations untouched for N days; hub damping (weighted Leiden / degree caps,
+or exclude top-k degree nodes from community reports). Cheapest fixes need no reindexing.
+
+### 7.2 Topic-list variant — no graph needed when topics are known in advance
+
+A prior topic list or ontology replaces the community layer (a hand-curated partition is a manual Leiden):
+keep stages 1–4 (ingest, full-text, dedup, per-article summary), add (a) a per-article topic router —
+LLM multi-label classification with per-topic definitions + explicit "none" bucket (embedding cosine
+routing is the free but blurrier alternative), (b) per-(topic, day) synthesis of cached per-article
+summaries with CAMS-style claim anchors to article IDs. Stages 5–7 drop out of the digest path entirely.
+Graph earns its keep only for emergent storylines outside the list, cross-topic entity throughlines, or a
+true entity *schema* (which GLiNER2.5's inference-time schema maps onto directly). The "none" bucket is
+the topic-list drift detector.
+
+### 7.3 Ticker-tape idea (hourly, fully incremental, resident-only)
+
+Hourly cron over the topic-list variant: pull feeds → **seen-set** filter (persistent URL-hash + title-hash
+set; at hourly cadence feeds re-deliver items every poll, so exact matching does nearly all the work — the
+MinHash ladder is mostly unnecessary here) → trafilatura on genuinely new items → topic router → one
+one-liner summary per article (Qwen3.5-4B class, 35–55 tok/s E) → append a row to an append-only log:
+
+`(arrival_ts, pub_date, topic, feed, title, url, one_liner, article_id, fulltext_cache_path)`
+
+Display = rows ordered by time, one section per topic; "scrolling" is free. The whole hourly path runs on
+the resident tier — the 35B/Strata model never swaps in. `article_id` + cached fulltext keep provenance so
+the daily deep digest (group rows by topic+pub_date → one 35B call) or the full graph can be added later
+without re-fetching. Retention is near-free (one-liner rows). Open decisions: busy-hour batch caps with
+carry-over, timezone/day-boundary policy (show arrival time, bucket by pub date), snippet-feed tagging.
+
 ## Appendix: candidate links
 
 | Candidate | Model / page | Evidence |
