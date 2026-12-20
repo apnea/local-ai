@@ -24,7 +24,16 @@ ollama, no VRAM, no network).
 | E2 | run 2026-12-20 | candidate: **Qwen3-Embedding-0.6B**, client-side query instruction (prefix arm) |
 | E3 | run 2026-12-20 | candidate: **EmbeddingGemma-300M** |
 | E4 | run 2026-12-20 | candidate: **snowflake-arctic-embed2:568M** (variant verified at preflight) |
-| E5+ | unclaimed | chunk/dimension sweep variants (tickets 08/09); timing reuses E0–E4 (label = config, not run) |
+| E5 | claimed 2026-12-21 | E0 (nomic) × `text-256` |
+| E6 | claimed 2026-12-21 | E0 (nomic) × `text-512` |
+| E7 | claimed 2026-12-21 | E0 (nomic) × `text-1024` (boundary arm, scores parent-like) |
+| E8 | claimed 2026-12-21 | E2 (qwen3+instr) × `text-256` |
+| E9 | claimed 2026-12-21 | E2 (qwen3+instr) × `text-512` |
+| E10 | claimed 2026-12-21 | E2 (qwen3+instr) × `text-1024` (boundary arm, scores parent-like) |
+| E11 | claimed 2026-12-21 | E3 (gemma) × `code-noheader` (headers-included comparison = E3's bake-off record) |
+| E12 | claimed 2026-12-21 | E4 (arctic) × `code-noheader` (headers-included comparison = E4's bake-off record) |
+| E13 | claimed 2026-12-21 | E2 (qwen3+instr) × `code.jsonl` parent @1024 native (ticket 09's code base record) |
+| E14+ | unclaimed | ticket 09 dimension arms (E2 @768/@512; corpus per ticket 08's winner — claimed at the ticket 09 boundary). Timing reuses E0–E4 (label = config, not run) |
 
 ## Iteration matrix
 
@@ -192,19 +201,37 @@ subset. No blended block — per-workload is the decision surface (story 7).
   Ticket-08 scoring picks (from the bake-off): text arms on E2/E0, code
   arms on E3/E4.
 
+- **Sweep preflight + GO (tickets 08/07/09, #10/#9/#11)** — 2026-12-21, AFK
+  session. Ollama 0.40.19 up (container); all five candidate configs' models in
+  store (nomic-embed-text, qwen3-embedding:0.6b, embeddinggemma:300m,
+  snowflake-arctic-embed2:568m); nothing loaded (`ollama ps` empty); VRAM
+  baseline 2744/8192 MiB; no Strata containers running. Operator decisions
+  recorded: (1) words-as-token proxy for ticket 08's arms BLESSED
+  (2026-12-21); (2) vector dumps persisted during ticket 08's embedding passes
+  so ticket 09 re-scores them with no re-embedding (schema `vectors/1`:
+  native-width vectors per corpus id, deduped, + per golden query id with the
+  query role; written by `score --dump`, built test-first before any sweep
+  run); (3) ticket 09 scope is Qwen3-only, per the ticket text. Operator GO
+  given 2026-12-21 for every model-loading run in tickets 08/07/09 (ollama
+  embed + scoring, timing, truncation re-scoring), in advance, for AFK
+  execution. Ticket 08's code "headers included" side needs no new runs —
+  it is E3/E4's bake-off records on `code.jsonl`.
+
 ## Open items
 
 - Chunk-sweep design (ticket 08): DECIDED 2026-12-20 (client-side, see the
   Results entry) — pre-gate work done 2026-12-21: golden relevance mapping
   (scorer-side containment via parent_id, tied grades; `score` on variant
   corpora works, results record discloses the expansion, golden file stays
-  frozen — 6 new tests). Remaining: operator blessing of the words-as-token
-  proxy at the gate; GO for the model-loading runs.
+  frozen — 6 new tests). Words-as-token proxy BLESSED and model-loading GO
+  given by the operator 2026-12-21 (see preflight entry) — gate clear.
 - 2k-ctx truncation caveat (above) — sweep arms bound units at ≤1024 words
   (≈1.3–1.9k BPE tokens, word- vs char-based estimates), under 2k on both;
   the caveat still applies to parent-chunk scoring (tickets 06/07 records).
-- Ticket 09: truncation targets from the winners; decide vector-cache
-  (persist dumps, re-score only) vs fresh re-embed per config.
+- Ticket 09: truncation targets 1024→768/512, scope Qwen3-only (operator,
+  2026-12-21); vector-cache DECIDED — persist dumps at ticket 08, re-score
+  only (no fresh re-embed per config; one native E2 code-corpus pass, E13,
+  supplies the missing code-workload vectors).
 - E5+ candidate: arctic query-prefix arm (`query: `, per its card) if
   entity/code separation matters to the verdict.
 - `time` / `report` subcommands not yet built (tickets 07 / 10).
