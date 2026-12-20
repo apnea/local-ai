@@ -54,6 +54,7 @@ stack here:
 One line each; longer stories live in the thread experiment logs they came from.
 
 - **One engine at a time.** Every Strata container pins VRAM while running; stop it before any ollama/llama.cpp GPU work and restart after (`batch-screens.sh` does this; ~4 min to healthy).
+- **ollama tokenizer resets on big cold embed batches.** A single `/v1/embeddings` request tokenizing ~1.8k texts dies ~2m50s in (connection reset, HTTP 400) when the model runner is cold; the same batch succeeds warm. Batch client-side (~256 texts/request) and cold-model runs just work. (threads/embeddings, ticket 06, 2026-12-20.)
 - **Placement is decided at model-load time** from then-free VRAM, never re-negotiated mid-run. A lived-in desktop holds ~2 GB VRAM, a clean boot ~0.45 GB. Stop **all** ollama models first — nomic-embed auto-reloads whenever a session app requests embeddings — and verify with `ollama ps` (expect `100% GPU`). Cost of getting it wrong: Qwen3.5-9B decoded 9.3 tok/s at 63% placement vs 24.5 at 100%.
 - **Strata settle**: after `(healthy)`, wait a minute before large prompts — an early 10k-token request failed with HTTP 400 during expert-cache warmup.
 - **Strata stop lag**: after `docker compose stop`, VRAM can stay resident a while; don't start the next GPU job until `nvidia-smi` shows the baseline.

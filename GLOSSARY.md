@@ -38,7 +38,8 @@ _Avoid_: run id, experiment number
 **Experiment log**:
 The per-thread record at `threads/<thread>/experiment-log.md`: iteration matrix,
 per-step results, verdicts, open items, and an end-of-thread summary. The canonical
-thread state, open items included; run dumps are only evidence.
+thread state, open items included; run dumps are only evidence. Entries are dense —
+tables and bullets, not narrative; git history keeps the prose.
 _Avoid_: notes file, journal, tuning log (the name before non-tuning threads adopted it)
 
 **Thread status**:

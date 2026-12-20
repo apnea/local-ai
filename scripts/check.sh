@@ -63,3 +63,22 @@ if [ "$fail" -eq 0 ]; then
 else
   exit 1
 fi
+
+# Thread test suites: run a thread's suite when any of its files are staged
+# (external CLI tests, ~30s per thread; skipped for docs-only commits).
+for suite_dir in threads/*/tests; do
+  [ -d "$suite_dir" ] || continue
+  thread=$(dirname "$suite_dir")
+  if git diff --cached --name-only -- "$thread" | grep -q .; then
+    echo "check: staged changes under $thread — running its test suite"
+    python3 -m unittest discover -s "$suite_dir" >/tmp/opencode/unittest.log 2>&1 || {
+      echo "FAIL tests: $thread (tail in /tmp/opencode/unittest.log)"; tail -5 /tmp/opencode/unittest.log; fail=1
+    }
+  fi
+done
+
+if [ "$fail" -eq 0 ]; then
+  echo "check: tests pass (where triggered)"
+else
+  exit 1
+fi
