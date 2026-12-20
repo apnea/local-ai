@@ -9,10 +9,10 @@ point: `experiment-log.md`. Spec: GitHub issue #2.
 - `fixtures/` — bundled fixture corpus + fixture golden set for the `score` seam,
   plus recorded-shape ollama `/v1/embeddings` responses (`ollama/`) for the
   embedder client tests (deterministic, no ollama / VRAM / network).
-- `golden/` — the real golden set (`golden-v1.json`, 30 items). Currently
-  agent-drafted (`ratified: false`); operator ratification is ticket 05 —
-  review it as `golden/review-sheet.md`, rendered by `make-review-sheet.py`
-  (query + candidate texts per item, stub ranking as a labelled hint).
+- `golden/` — the ratified golden set (`golden-v1.json`, 30 items;
+  `ratified: true` as of 2026-12-20, ticket 05 — agent-drafted, agent-audited,
+  operator-adjudicated; held-out subset locked). Review copy:
+  `golden/review-sheet.md`, rendered by `make-review-sheet.py`.
 - `corpora/` — frozen real corpora (`corpus-jsonl/1`) harvested read-only from
   the plugin stores by the `corpus` subcommand (ticket 02); provenance in the
   first line of each file, exact invocations in the experiment log.

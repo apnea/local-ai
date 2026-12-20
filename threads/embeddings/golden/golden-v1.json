@@ -1,7 +1,7 @@
 {
   "schema": "golden/1",
-  "ratified": false,
-  "note": "AGENT-DRAFTED under ticket 03 (issue #5), PENDING OPERATOR RATIFICATION — ratification itself is ticket 05 (issue #7). Queries and relevance labels below are agent-labelled: every relevant id was verified by reading the frozen unit text, hard negatives are sibling entities sharing surface structure (near-identical metadata headers / doc skeletons) that must NOT cluster. Do not score any verdict off this set until an operator flips ratified to true.",
+  "ratified": true,
+  "note": "AGENT-DRAFTED under ticket 03 (issue #5); RATIFIED under ticket 05 (issue #7) 2026-12-20: agent audit (29/30 labels confirmed, one defect fixed), operator adjudicated the flagged items and confirmed the rest. e9 gained its true measurement-script sibling (b50089236e67318d) as first hard negative at ratification. Queries and relevance labels were agent-labelled and are now operator-adjudicated; held_out flags locked (t5, t10, c5, c10, e5, e10).",
   "items": [
     { "id": "t1", "workload": "text", "query": "what hardware does this repo run local LLM experiments on", "relevant": ["71248c18a206703d", "7c0999771b4f63f9"] },
     { "id": "t2", "workload": "text", "query": "why must every Strata container be stopped before any ollama or llama.cpp GPU work", "relevant": ["7412982866c40613"] },
@@ -33,7 +33,7 @@
     { "id": "e6", "workload": "entity", "query": "the café as a social room and the coffee health debate", "relevant": ["d5690fc1b5de61fc"], "hard_negatives": ["cab43f90de1ec22b", "90ed258edb333072"] },
     { "id": "e7", "workload": "entity", "query": "the lesson shape built around one task attempted, fed back, then attempted again", "relevant": ["dacd41d0244e5b7a"], "hard_negatives": ["5a2f31d8b17d5384"] },
     { "id": "e8", "workload": "entity", "query": "serving Bielik through a llama.cpp CUDA docker server", "relevant": ["7e2cb65dc74c9419"], "hard_negatives": ["7e0c0c7e69a99d4c"] },
-    { "id": "e9", "workload": "entity", "query": "the doc-methodology measurement for Qwen4-35B-A3B following the six-small-GPUs test sheet", "relevant": ["9418390824d4894d"], "hard_negatives": ["03855f7baf879ad5"] },
+    { "id": "e9", "workload": "entity", "query": "the doc-methodology measurement for Qwen4-35B-A3B following the six-small-GPUs test sheet", "relevant": ["9418390824d4894d"], "hard_negatives": ["b50089236e67318d", "03855f7baf879ad5"] },
     { "id": "e10", "workload": "entity", "query": "the thread finding the sweet-spot embedding model for the indexer and GraphRAG", "relevant": ["2170c91b4d6860f2"], "hard_negatives": ["68ef7fb05e1bfcce"], "held_out": true }
   ]
 }

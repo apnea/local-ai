@@ -101,8 +101,10 @@ Open items carried into the next tickets:
   shared surface structure, so separation punishes surface-matchers: the three
   harness task files (near-identical metadata headers), the three coffee
   knowledge-base docs (same topic family, different sub-topic), the two lesson
-  shape rules (same boilerplate skeleton), the two serve scripts, the two
-  measurement scripts, and the two thread READMEs. Every relevant id was
+  shape rules (same boilerplate skeleton), the two serve scripts, ~~the two
+  measurement scripts~~ (corrected at ratification, ticket 05 below: only one
+  measurement-script header chunk exists in the corpus), and the two thread
+  READMEs. Every relevant id was
   labelled after reading the frozen unit text. **`ratified: false` — this set is
   agent-labelled pending operator ratification (ticket 05, issue #7); no verdict
   may be scored off it until an operator flips the flag.**
@@ -184,3 +186,41 @@ Open items carried into the next tickets:
   fixture responses are synthetic but response-shaped (ollama's
   OpenAI-compatible schema); recording them live would itself be a gated
   model run, deferred to ticket 06's first GO.
+
+- **Golden set ratification (ticket 05, GitHub issue #7)** — done.
+  `golden/golden-v1.json` is now `"ratified": true` (2026-12-20): the set may
+  carry verdicts. Provenance, honestly: agent-drafted (ticket 03), then
+  agent-audited — every label re-verified against the frozen unit texts
+  (29/30 confirmed; held-out flags land exactly on t5/t10/c5/c10/e5/e10;
+  workload stamps and no duplicate (query, unit) pairings, script-checked) —
+  then the operator adjudicated the flagged items and confirmed the rest.
+  Corrections applied at ratification, per operator calls:
+  - **e9** (the one objective defect): its negative was a placement-guard
+    fragment from `lesson-author/batch-screens.sh` — same thread family, but
+    not the measurement script the drafting log claimed. Added the true
+    sibling `b50089236e67318d` (`threads/inkling/measure-inkling.sh:1-30`,
+    same bash-block surface + runs-dump methodology) as first negative,
+    retained the guard fragment second. `measure-embeddings.py` itself
+    exists in the corpus only as function chunks, so no second
+    measurement-script sibling chunk is available — the struck-through
+    ticket-03 claim was unmeetable as drafted.
+  - **t10** kept single-relevant: the labelled unit answers "already pulled"
+    directly; the survey's bake-off-candidates chunk
+    (`0339d8e3fa9a483e`) stays out (it answers the framing, not the
+    question).
+  - **e7/e8/e10** keep their single hard negatives — operator call: each
+    negative is drawn from a complete two-member sibling family, which is
+    the intended pattern; no padding to literal pairs.
+  - **held_out** subset locked unchanged: t5, t10, c5, c10, e5, e10.
+  Support scaffold added: `make-review-sheet.py` renders the set as
+  `golden/review-sheet.md` (query, unit texts with file:lines, hard
+  negatives, stub-embedder ranking hints explicitly labelled a review aid,
+  never evidence) — regenerated at ratification; the sheet reports whatever
+  ratification state the golden file carries.
+  Corrected stub seam-check numbers on the ratified set (both frozen
+  corpora, 1,835 units): text hit@3 0.5 / mrr 0.303, code hit@3 0.2 /
+  mrr 0.293, entity hit@3 0.6 / mrr 0.543, separation 0.1589 (moved from
+  0.161 by e9's added negative), held-out (n=6) mrr 0.444. Stub numbers are
+  a seam check, not measurements — no `runs/` dump.
+  Next: ticket 06 (GO gate) — operator go required in this log before the
+  first model-loading run.

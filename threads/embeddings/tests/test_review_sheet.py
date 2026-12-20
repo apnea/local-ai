@@ -51,7 +51,11 @@ class RenderedRealSet(unittest.TestCase):
                 self.assertIn(f"### {item['id']}", self.sheet)
 
     def test_carries_ratification_state_and_counts(self):
-        self.assertIn("`ratified: false`", self.sheet)
+        # The sheet reports whatever the golden file says — the flag moves,
+        # the invariant is that sheet and file agree.
+        self.assertIn(
+            f"`ratified: {str(self.golden_doc['ratified']).lower()}`", self.sheet
+        )
         corpus_units = sum(len(p.read_text().splitlines()) - 1 for p in CORPORA)
         self.assertIn(f"({corpus_units} units)", self.sheet)
         held_out = sum(1 for i in self.golden_doc["items"] if i.get("held_out"))
