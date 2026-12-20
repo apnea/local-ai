@@ -132,6 +132,12 @@ def cosine(a, b):
 # rule) and lives here only because it rides the same client.
 OLLAMA_BASE_URL = "http://127.0.0.1:11434/v1"
 EMBED_TIMEOUT_S = 600.0  # a candidate's first embed includes model load
+# Sub-batch size for embed() requests. Measured on ollama 0.40.19: a single
+# /v1/embeddings request tokenizing ~1,835 texts dies ~2m50s in with a
+# tokenizer-service connection reset when the runner is cold (twice), while
+# the same batch succeeds warm — so requests stay small. Transport mechanics
+# only: each text is embedded independently server-side.
+EMBED_BATCH_TEXTS = 256
 CandidateConfig = namedtuple(
     "CandidateConfig", ("model", "dims", "base_url", "query_prefix"),
     defaults=(OLLAMA_BASE_URL, None),
@@ -191,15 +197,16 @@ class OllamaEmbedder:
     """Production embedder (ticket 04, GitHub issue #6): ollama's
     OpenAI-compatible /v1/embeddings client behind the internal seam.
 
-    embed() posts the whole batch as one request (input = [...]) and returns
-    one L2-normalized vector per text, assembled by response index (not list
-    order). Config is per candidate (OLLAMA_CANDIDATES): model tag, expected
-    native dims, base URL, optional query prefix (the Qwen3 arm) and optional
-    client-side MRL truncation. Loud failures on everything that would
-    silently shift metrics: batch/index/count mismatches, measured vs
-    configured widths (the variant preflight), truncation past the served
-    width, zero or non-finite vectors. transport is injectable so tests replay
-    recorded fixture responses with no ollama, no VRAM, no network.
+    embed() posts the batch in sub-batches of EMBED_BATCH_TEXTS requests and
+    returns one L2-normalized vector per text, assembled by response index
+    (not list order). Config is per candidate (OLLAMA_CANDIDATES): model
+    tag, expected native dims, base URL, optional query prefix (the Qwen3
+    arm) and optional client-side MRL truncation. Loud failures on everything
+    that would silently shift metrics: batch/index/count mismatches (with
+    the failing sub-batch's text slice), measured vs configured widths (the
+    variant preflight), truncation past the served width, zero or non-finite
+    vectors. transport is injectable so tests replay recorded fixture
+    responses with no ollama, no VRAM, no network.
     """
 
     def __init__(
@@ -210,6 +217,7 @@ class OllamaEmbedder:
         base_url=OLLAMA_BASE_URL,
         query_prefix=None,
         truncate=None,
+        batch_size=EMBED_BATCH_TEXTS,
         transport=http_post_json,
     ):
         self.name = name
@@ -218,6 +226,7 @@ class OllamaEmbedder:
         self.base_url = base_url
         self.query_prefix = query_prefix
         self.truncate = truncate
+        self.batch_size = batch_size
         self._transport = transport
 
     @property
@@ -237,6 +246,13 @@ class OllamaEmbedder:
         }
 
     def embed(self, texts, query=False):
+        vectors = []
+        for start in range(0, len(texts), self.batch_size):
+            batch = texts[start : start + self.batch_size]
+            vectors.extend(self._embed_batch(batch, query, start, len(texts)))
+        return vectors
+
+    def _embed_batch(self, texts, query, start, total):
         if not texts:
             return []
         input_texts = [
@@ -253,7 +269,8 @@ class OllamaEmbedder:
             got = len(data) if isinstance(data, list) else type(data).__name__
             raise SystemExit(
                 f"ollama embed: expected {len(texts)} embeddings in the "
-                f"response, got {got} ({self.model} at {self.base_url})"
+                f"response, got {got} for texts {start}:{start + len(texts)} "
+                f"of {total} ({self.model} at {self.base_url})"
             )
         by_index = {}
         for position, item in enumerate(data):
@@ -268,6 +285,7 @@ class OllamaEmbedder:
                 raise SystemExit(
                     f"ollama embed: malformed embedding at data[{position}] "
                     f"(index={index!r}, embedding={type(vector).__name__}) "
+                    f"for texts {start}:{start + len(texts)} of {total} "
                     f"({self.model} at {self.base_url})"
                 )
             if index in by_index:

@@ -262,6 +262,40 @@ class LoudFailures(unittest.TestCase):
         self.assertIn("expected 1", str(caught.exception))
 
 
+class SubBatching(unittest.TestCase):
+    """Client-side sub-batching: ollama's tokenizer service resets on large
+    cold batches (measured twice: ~2m50s, HTTP 400 'connection reset by
+    peer'), so embed() splits the request — transport mechanics only; each
+    text is embedded independently server-side."""
+
+    def test_large_batches_split_into_ordered_requests(self):
+        # One transport call per sub-batch, input order preserved across
+        # calls, prefix applied within each sub-batch.
+        fixture = load_fixture("embeddings-8d-single.json")
+        responses = [dict(fixture) for _ in range(3)]
+        embedder = make_embedder(responses, batch_size=1)
+        vectors = embedder.embed(["a", "b", "c"], query=True)
+        self.assertEqual(len(vectors), 3)
+        inputs = [payload["input"] for _, payload in embedder._transport.calls]
+        self.assertEqual(inputs, [["a"], ["b"], ["c"]])
+
+    def test_exact_multiple_needs_no_extra_empty_request(self):
+        fixture = load_fixture("embeddings-8d.json")
+        two = dict(fixture, data=fixture["data"][:2])
+        embedder = make_embedder([two, two], batch_size=2)
+        vectors = embedder.embed(["a", "b", "c", "d"])
+        self.assertEqual(len(vectors), 4)
+        self.assertEqual(len(embedder._transport.calls), 2)
+
+    def test_sub_batch_failure_names_its_slice(self):
+        fixture = load_fixture("embeddings-8d-single.json")
+        responses = [dict(fixture), {"object": "list", "data": []}]
+        embedder = make_embedder(responses, batch_size=1)
+        with self.assertRaises(SystemExit) as caught:
+            embedder.embed(["a", "b"])
+        self.assertIn("texts 1:2", str(caught.exception))
+
+
 class EmptyBatch(unittest.TestCase):
     def test_empty_batch_returns_empty_without_calling_the_server(self):
         embedder = make_embedder([])  # transport with no responses at all
