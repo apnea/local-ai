@@ -1,0 +1,39 @@
+{
+  "schema": "golden/1",
+  "ratified": false,
+  "note": "AGENT-DRAFTED, PENDING OPERATOR RATIFICATION (ticket #5; ratification is ticket #6/#05). Queries and relevance labels below are agent-labelled: every relevant id was verified by reading the frozen unit text, hard negatives are sibling entities sharing surface structure (near-identical metadata headers / doc skeletons) that must NOT cluster. Do not score any verdict off this set until an operator flips ratified to true.",
+  "items": [
+    { "id": "t1", "workload": "text", "query": "what hardware does this repo run local LLM experiments on", "relevant": ["71248c18a206703d", "7c0999771b4f63f9"] },
+    { "id": "t2", "workload": "text", "query": "why must every Strata container be stopped before any ollama or llama.cpp GPU work", "relevant": ["7412982866c40613"] },
+    { "id": "t3", "workload": "text", "query": "research note comparing alternatives to ollama for serving embedding models", "relevant": ["7c0999771b4f63f9"] },
+    { "id": "t4", "workload": "text", "query": "what does the glossary mean by a thread's measure script", "relevant": ["8c316fc4344537fd"] },
+    { "id": "t5", "workload": "text", "query": "how does the glossary define an experiment thread", "relevant": ["f6a4fb15be92d609"], "held_out": true },
+    { "id": "t6", "workload": "text", "query": "the shared instrument that gives the same coding task to a local stack and to the coding agent, blind-scored", "relevant": ["cc81566c865045d9", "8c316fc4344537fd"] },
+    { "id": "t7", "workload": "text", "query": "compose file defining the strata serving containers", "relevant": ["66cd1698b138314c"] },
+    { "id": "t8", "workload": "text", "query": "the finished reference lesson kept for format and quality calibration", "relevant": ["ae85691fa250d2db"] },
+    { "id": "t9", "workload": "text", "query": "which files should an agent read before working in a thread", "relevant": ["64b912d36f5147bb"] },
+    { "id": "t10", "workload": "text", "query": "which sub-1B embedding model is already pulled in ollama for the bake-off", "relevant": ["9f3e9763c0aa1601"], "held_out": true },
+
+    { "id": "c1", "workload": "code", "query": "where the ping sensor keeps each probe's round-trip time and jitter", "relevant": ["0062d3a097ef9a88"] },
+    { "id": "c2", "workload": "code", "query": "pull the reply latency in milliseconds out of a ping command's output line", "relevant": ["20d6291b62ba601b"] },
+    { "id": "c3", "workload": "code", "query": "reading CPU temperature from hwmon sysfs files in millidegrees", "relevant": ["0366b01fb9d09e16"] },
+    { "id": "c4", "workload": "code", "query": "one, five and fifteen minute load averages sampled when the sensor starts", "relevant": ["42ee657c2d32ebc1"] },
+    { "id": "c5", "workload": "code", "query": "memory sensor state: used and allocated sample history plus total RAM", "relevant": ["3042f08510066f2f"], "held_out": true },
+    { "id": "c6", "workload": "code", "query": "drawing the highlighted percentage arc segment of the ring gauge", "relevant": ["1e6b10ba81b85e57"] },
+    { "id": "c7", "workload": "code", "query": "accepting both the old single-theme and per-theme dark/light formats when deserializing chart colors", "relevant": ["3648006810147377"] },
+    { "id": "c8", "workload": "code", "query": "letting the user toggle which network interfaces are monitored", "relevant": ["2720fe1f5bef6c54"] },
+    { "id": "c9", "workload": "code", "query": "refreshing disk IO usage counters on each sensor update", "relevant": ["06844cad2096700a"] },
+    { "id": "c10", "workload": "code", "query": "retry Nvidia GPU detection because Flatpak NVML can race session initialization", "relevant": ["3353688a00eee4c5"], "held_out": true },
+
+    { "id": "e1", "workload": "entity", "query": "the sliding-window rate limiter coding task", "relevant": ["c39fad9ebf37f618"], "hard_negatives": ["e5cc1b9ed30f97ea", "ee474f15f3473f7a"] },
+    { "id": "e2", "workload": "entity", "query": "the strict single-line log parser coding task", "relevant": ["e5cc1b9ed30f97ea"], "hard_negatives": ["c39fad9ebf37f618", "ee474f15f3473f7a"] },
+    { "id": "e3", "workload": "entity", "query": "the constrained rewrite of the broken nested-dict flattening function", "relevant": ["ee474f15f3473f7a"], "hard_negatives": ["c39fad9ebf37f618", "e5cc1b9ed30f97ea"] },
+    { "id": "e4", "workload": "entity", "query": "where coffee drinking began in Ethiopia and spread through Mocha and Europe", "relevant": ["cab43f90de1ec22b"], "hard_negatives": ["90ed258edb333072", "d5690fc1b5de61fc"] },
+    { "id": "e5", "workload": "entity", "query": "espresso, filter, french press and the milk drinks — the brewing families", "relevant": ["90ed258edb333072"], "hard_negatives": ["cab43f90de1ec22b", "d5690fc1b5de61fc"], "held_out": true },
+    { "id": "e6", "workload": "entity", "query": "the café as a social room and the coffee health debate", "relevant": ["d5690fc1b5de61fc"], "hard_negatives": ["cab43f90de1ec22b", "90ed258edb333072"] },
+    { "id": "e7", "workload": "entity", "query": "the lesson shape built around one task attempted, fed back, then attempted again", "relevant": ["dacd41d0244e5b7a"], "hard_negatives": ["5a2f31d8b17d5384"] },
+    { "id": "e8", "workload": "entity", "query": "serving Bielik through a llama.cpp CUDA docker server", "relevant": ["7e2cb65dc74c9419"], "hard_negatives": ["7e0c0c7e69a99d4c"] },
+    { "id": "e9", "workload": "entity", "query": "the doc-methodology measurement for Qwen4-35B-A3B following the six-small-GPUs test sheet", "relevant": ["9418390824d4894d"], "hard_negatives": ["03855f7baf879ad5"] },
+    { "id": "e10", "workload": "entity", "query": "the thread finding the sweet-spot embedding model for the indexer and GraphRAG", "relevant": ["2170c91b4d6860f2"], "hard_negatives": ["68ef7fb05e1bfcce"], "held_out": true }
+  ]
+}

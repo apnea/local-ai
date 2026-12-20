@@ -49,12 +49,13 @@ Labels are claimed here before use; the run dir + SETUP.md carry the specifics.
 
 ## Results
 
-_(none yet for scoring — scaffold: ticket #03. The `score` subcommand runs
-end-to-end on the bundled fixtures (`fixtures/`) with the stub embedder; the
-results-record schema it emits is `results/1`: embedder + dims, corpus/golden
-provenance (repo-relative path + sha256 + ratification flag), per-workload
-metrics, held-out subset metrics. No blended block: per-workload scores are the
-decision surface, per the spec's user story 7.)_
+_(none yet for scoring — the `score` subcommand runs end-to-end on the bundled
+fixtures (`fixtures/`) with the stub embedder, and on the real frozen corpora
+with the stub as a smoke check (ticket 03). The results-record schema it emits
+is `results/1`: embedder + dims, corpus/golden provenance (repo-relative
+paths + sha256s + ratification flag), per-workload metrics, held-out subset
+metrics. No blended block: per-workload scores are the decision surface, per
+the spec's user story 7.)_
 
 - **Corpus export (ticket 02, GitHub issue #4)** — done. The `corpus`
   subcommand harvests a plugin store and freezes it as `corpus-jsonl/1`:
@@ -89,7 +90,37 @@ Open items carried into the next tickets:
   mean over entity golden items of (mean cos to relevant − mean cos to hard
   negatives). Revisit against real corpora if it proves uninformative.
 - Arctic variant check (tag vs HF card) still outstanding — preflight before E4.
-- The scorer still reads `corpus/1` JSON docs, not `corpus-jsonl/1`; converting
-  the frozen corpora (or teaching the scorer to read JSONL) lands with the
-  first real-corpus scoring. Golden-set drafting (ticket 03) uses the content
-  hashes in `corpora/*.jsonl` as its corpus id space.
+- ~~The scorer still reads `corpus/1` JSON docs, not `corpus-jsonl/1`~~ — resolved
+  with ticket 03 below; the scorer now reads both formats. Golden-set drafting
+  (ticket 03) uses the content hashes in `corpora/*.jsonl` as its corpus id space.
+
+- **Golden set draft + validation (ticket 03, GitHub issue #5)** — done.
+  `golden/golden-v1.json`: 30 items (10 text / 10 code / 10 entity), every 5th
+  flagged held-out (t5, t10, c5, c10, e5, e10 — the untuned subset, story 5);
+  all 10 entity items carry hard negatives chosen as sibling entities with
+  shared surface structure, so separation punishes surface-matchers: the three
+  harness task files (near-identical metadata headers), the three coffee
+  knowledge-base docs (same topic family, different sub-topic), the two lesson
+  shape rules (same boilerplate skeleton), the two serve scripts, the two
+  measurement scripts, and the two thread READMEs. Every relevant id was
+  labelled after reading the frozen unit text. **`ratified: false` — this set is
+  agent-labelled pending operator ratification (ticket 05, issue #7); no verdict
+  may be scored off it until an operator flips the flag.**
+  Script changes (TDD, `tests/`): `load_golden` now requires an explicit bool
+  `ratified` — missing or non-bool fails loudly (ratification state can no
+  longer silently default to false, story 20); `score` reads `corpus-jsonl/1`
+  JSONL (the exported format) alongside `corpus/1`; `--corpus` is repeatable —
+  a golden set spanning both exported corpora validates against their union,
+  with cross-file duplicate ids failing loudly; `results/1` corpus provenance
+  generalized to `paths`/`sha256s` lists (no results records existed yet, so
+  no migration).
+  Validation evidence: all 30 items' ids resolve against
+  `corpora/code.jsonl` + `corpora/text.jsonl` (1,835 units; validation caught
+  and fixed one mistyped id during drafting); full stub `score` run over both
+  real corpora completes end-to-end in ~10 s and carries `ratified: false`
+  into the record. Stub numbers (bag-of-words: entity hit@5 0.0, separation
+  0.161) are seam smoke, not measurements — no `runs/` dump.
+  Caveat: golden ids bind to today's corpus freezes by content hash; the text
+  corpus is a point-in-time freeze of a live store, so a future re-export that
+  changes a referenced unit's hash makes that golden item fail loudly (by
+  design — re-draft or re-pin then).

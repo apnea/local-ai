@@ -112,11 +112,35 @@ def cosine(a, b):
 
 
 def load_corpus(path):
-    doc = json.loads(Path(path).read_text(encoding="utf-8"))
-    if doc.get("schema") != "corpus/1":
-        raise SystemExit(f"{path}: expected schema corpus/1, got {doc.get('schema')!r}")
+    raw = Path(path).read_text(encoding="utf-8")
+    # Two accepted formats: corpus/1 (single JSON document, the test fixture)
+    # and corpus-jsonl/1 (JSONL as exported by the `corpus` subcommand: a
+    # provenance line first, then one line per distinct content hash). Issue
+    # #5 scores golden ids against the exported corpora.
+    try:
+        doc = json.loads(raw)
+    except json.JSONDecodeError:
+        doc = None
+    if isinstance(doc, dict) and doc.get("schema") == "corpus/1":
+        units = doc.get("items", [])
+    else:
+        try:
+            docs = [json.loads(line) for line in raw.splitlines() if line.strip()]
+        except json.JSONDecodeError as error:
+            raise SystemExit(f"{path}: not parseable as corpus/1 JSON or corpus-jsonl/1 JSONL: {error}")
+        if (
+            not docs
+            or docs[0].get("schema") != "corpus-jsonl/1"
+            or docs[0].get("record") != "provenance"
+        ):
+            got = docs[0].get("schema") if docs else "nothing"
+            raise SystemExit(
+                f"{path}: expected corpus/1 JSON or corpus-jsonl/1 JSONL "
+                f"starting with a provenance line, got {got!r}"
+            )
+        units = [d for d in docs[1:] if d.get("record") == "unit"]
     items = {}
-    for item in doc.get("items", []):
+    for item in units:
         for field in ("id", "workload", "text"):
             if field not in item:
                 raise SystemExit(f"{path}: corpus item missing {field!r}: {item}")
@@ -130,10 +154,39 @@ def load_corpus(path):
     return items
 
 
+def load_corpora(paths):
+    corpus = {}
+    for path in paths:
+        for cid, item in load_corpus(path).items():
+            if cid in corpus:
+                raise SystemExit(
+                    f"{path}: duplicate corpus id {cid!r} (already loaded "
+                    f"from another --corpus file)"
+                )
+            corpus[cid] = item
+    return corpus
+
+
 def load_golden(path):
     doc = json.loads(Path(path).read_text(encoding="utf-8"))
     if doc.get("schema") != "golden/1":
         raise SystemExit(f"{path}: expected schema golden/1, got {doc.get('schema')!r}")
+    # Ratification state is explicit, never implied: "ratified": false marks
+    # an agent-drafted set pending operator ratification (issue #5), true an
+    # operator-ratified one. Absence or a non-bool fails loudly so the state
+    # cannot silently drift into results records.
+    if "ratified" not in doc:
+        raise SystemExit(
+            f"{path}: golden doc missing ratification state: add "
+            f'"ratified": false (agent-drafted pending ratification) '
+            f'or "ratified": true (operator-ratified)'
+        )
+    if not isinstance(doc["ratified"], bool):
+        raise SystemExit(
+            f"{path}: golden \"ratified\" must be a bool, "
+            f"got {doc['ratified']!r}"
+        )
+    ratified = doc["ratified"]
     items = []
     for item in doc.get("items", []):
         for field in ("id", "workload", "query", "relevant"):
@@ -146,7 +199,7 @@ def load_golden(path):
         if not item["relevant"]:
             raise SystemExit(f"{path}: golden item {item['id']}: empty relevant list")
         items.append(item)
-    return items, bool(doc.get("ratified", False))
+    return items, ratified
 
 
 def check_golden_ids(corpus, golden, golden_path):
@@ -235,7 +288,8 @@ def score_all(corpus, golden, embedder):
 
 
 def cmd_score(args):
-    corpus = load_corpus(args.corpus)
+    corpus_paths = args.corpus or [THREAD_DIR / "fixtures" / "corpus-fixture.json"]
+    corpus = load_corpora(corpus_paths)
     golden, ratified = load_golden(args.golden)
     check_golden_ids(corpus, golden, args.golden)
     embedder = make_embedder(args.embedder)
@@ -243,7 +297,10 @@ def cmd_score(args):
     record = {
         "schema": "results/1",
         "embedder": {"name": embedder.name, "params": {}, "dims": embedder.dims},
-        "corpus": {"path": display_path(args.corpus), "sha256": file_sha256(args.corpus)},
+        "corpus": {
+            "paths": [display_path(p) for p in corpus_paths],
+            "sha256s": [file_sha256(p) for p in corpus_paths],
+        },
         "golden": {
             "path": display_path(args.golden),
             "sha256": file_sha256(args.golden),
@@ -425,7 +482,12 @@ def make_parser():
     sub = parser.add_subparsers(dest="command", required=True, metavar="command")
 
     p_score = sub.add_parser("score", help="score a corpus + golden set (stub or ollama)")
-    p_score.add_argument("--corpus", type=Path, default=THREAD_DIR / "fixtures" / "corpus-fixture.json")
+    p_score.add_argument(
+        "--corpus", type=Path, action="append", default=None,
+        help="corpus file (corpus/1 JSON or corpus-jsonl/1 JSONL); "
+             "repeat to score a golden set spanning several corpora "
+             "(default: the fixture corpus)",
+    )
     p_score.add_argument("--golden", type=Path, default=THREAD_DIR / "fixtures" / "golden-fixture.json")
     p_score.add_argument("--embedder", choices=["stub"], default="stub")
     p_score.add_argument("--out", type=Path, default=None, help="also write the results record here")

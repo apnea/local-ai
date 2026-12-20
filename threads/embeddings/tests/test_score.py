@@ -43,7 +43,7 @@ class ScoreRecord(unittest.TestCase):
         self.assertEqual(record["embedder"]["name"], "stub")
         self.assertGreater(record["embedder"]["dims"], 0)
         # Provenance is content-addressed, not just path-addressed.
-        self.assertEqual(record["corpus"]["sha256"], sha256(CORPUS))
+        self.assertEqual(record["corpus"]["sha256s"], [sha256(CORPUS)])
         self.assertEqual(record["golden"]["sha256"], sha256(GOLDEN))
         self.assertFalse(record["golden"]["ratified"])
         metrics = record["metrics"]
@@ -61,7 +61,8 @@ class ScoreRecord(unittest.TestCase):
         self.assertIn("separation", metrics["per_workload"]["entity"])
         # Provenance paths are repo-relative so records stay portable.
         self.assertEqual(
-            record["corpus"]["path"], "threads/embeddings/fixtures/corpus-fixture.json"
+            record["corpus"]["paths"],
+            ["threads/embeddings/fixtures/corpus-fixture.json"],
         )
 
 
@@ -147,6 +148,94 @@ class GoldenValidation(unittest.TestCase):
             proc = run_cli("score", "--golden", str(golden))
             self.assertNotEqual(proc.returncode, 0)
             self.assertIn("no-such-id", proc.stderr)
+
+    def test_missing_ratification_state_fails_loudly(self):
+        # Issue #5: ratification state must be explicit, never implied.
+        with tempfile.TemporaryDirectory() as tmp:
+            golden = Path(tmp) / "no-ratification.json"
+            golden.write_text(json.dumps({
+                "schema": "golden/1",
+                "items": [{
+                    "id": "gx", "workload": "text", "query": "anything",
+                    "relevant": ["fx-t1"],
+                }],
+            }))
+            proc = run_cli("score", "--golden", str(golden))
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("ratified", proc.stderr)
+
+    def test_non_bool_ratification_fails_loudly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            golden = Path(tmp) / "bad-ratification.json"
+            golden.write_text(json.dumps({
+                "schema": "golden/1",
+                "ratified": "yes",
+                "items": [{
+                    "id": "gx", "workload": "text", "query": "anything",
+                    "relevant": ["fx-t1"],
+                }],
+            }))
+            proc = run_cli("score", "--golden", str(golden))
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("ratified", proc.stderr)
+
+
+class CorpusFormats(unittest.TestCase):
+    """Ticket #5: golden ids must resolve against the *exported* corpora —
+    corpus-jsonl/1 files, possibly more than one (code + text)."""
+
+    @staticmethod
+    def fixture_items():
+        doc = json.loads(CORPUS.read_text())
+        return doc["items"]
+
+    @classmethod
+    def default_metrics(cls):
+        proc = run_cli("score")
+        assert proc.returncode == 0, proc.stderr
+        return json.loads(proc.stdout)["metrics"]
+
+    def test_score_accepts_exported_jsonl_corpus(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            jsonl = Path(tmp) / "corpus.jsonl"
+            lines = [{"schema": "corpus-jsonl/1", "record": "provenance", "workload": "mixed"}]
+            lines += [{"record": "unit", **item} for item in self.fixture_items()]
+            jsonl.write_text("".join(json.dumps(line) + "\n" for line in lines))
+            proc = run_cli("score", "--corpus", str(jsonl))
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            record = json.loads(proc.stdout)
+            self.assertEqual(record["metrics"], self.default_metrics())
+            self.assertEqual(record["corpus"]["sha256s"], [sha256(jsonl)])
+
+    def test_score_accepts_multiple_corpus_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code = Path(tmp) / "code.json"
+            text = Path(tmp) / "text.json"
+            by_wl = {"code": [], "other": []}
+            for item in self.fixture_items():
+                by_wl["code" if item["workload"] == "code" else "other"].append(item)
+            for path, wl in ((code, "code"), (text, "other")):
+                path.write_text(json.dumps({"schema": "corpus/1", "workload": wl, "items": by_wl[wl]}))
+            proc = run_cli("score", "--corpus", str(code), "--corpus", str(text))
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            record = json.loads(proc.stdout)
+            self.assertEqual(record["metrics"], self.default_metrics())
+            self.assertEqual(
+                record["corpus"]["paths"],
+                [str(code), str(text)],
+            )
+
+    def test_duplicate_corpus_id_across_files_fails_loudly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            items = self.fixture_items()
+            first = Path(tmp) / "first.json"
+            second = Path(tmp) / "second.json"
+            first.write_text(json.dumps({"schema": "corpus/1", "items": items[:3]}))
+            second.write_text(json.dumps({"schema": "corpus/1", "items": items[2:5]}))
+            proc = run_cli("score", "--corpus", str(first), "--corpus", str(second))
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("duplicate", proc.stderr)
+            self.assertIn(items[2]["id"], proc.stderr)
 
 
 if __name__ == "__main__":
