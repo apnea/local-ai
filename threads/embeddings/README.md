@@ -10,7 +10,9 @@ point: `experiment-log.md`. Spec: GitHub issue #2.
   plus recorded-shape ollama `/v1/embeddings` responses (`ollama/`) for the
   embedder client tests (deterministic, no ollama / VRAM / network).
 - `golden/` — the real golden set (`golden-v1.json`, 30 items). Currently
-  agent-drafted (`ratified: false`); operator ratification is ticket 05.
+  agent-drafted (`ratified: false`); operator ratification is ticket 05 —
+  review it as `golden/review-sheet.md`, rendered by `make-review-sheet.py`
+  (query + candidate texts per item, stub ranking as a labelled hint).
 - `corpora/` — frozen real corpora (`corpus-jsonl/1`) harvested read-only from
   the plugin stores by the `corpus` subcommand (ticket 02); provenance in the
   first line of each file, exact invocations in the experiment log.
