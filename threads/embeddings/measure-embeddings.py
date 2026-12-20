@@ -11,8 +11,9 @@ Subcommands:
   score    Score a corpus + golden set per workload: Hit@3/Hit@5, MRR,
            nDCG@10, cosine separation for entity pairs. Emits a results
            record (JSON, schema `results/1`) on stdout.
-  corpus   Export corpora read-only from the codebase-index plugin store
-           (ticket #04). Not implemented yet.
+  corpus   Export a corpus read-only from the codebase-index plugin store
+           (issue #4): frozen JSONL keyed by content hash, provenance
+           line first.
   time     Bulk-indexing throughput + query latency (ticket #07). Not
            implemented yet.
   report   Per-workload Pareto report (ticket #10). Not implemented yet.
@@ -29,9 +30,16 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
+import shutil
+import sqlite3
 import sys
+import tempfile
+from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 THREAD_DIR = Path(__file__).resolve().parent
 REPO_ROOT = THREAD_DIR.parents[1]
@@ -239,6 +247,136 @@ def cmd_score(args):
         Path(args.out).write_text(line + "\n", encoding="utf-8")
 
 
+def iso_utc(epoch_seconds):
+    return datetime.fromtimestamp(epoch_seconds, tz=timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+
+
+@contextmanager
+def readonly_store(db_path):
+    """Yield a strictly read-only sqlite connection to a plugin store.
+
+    When -wal/-shm siblings exist (a live store), the db, -wal and -shm are
+    first byte-copied to a private snapshot and the snapshot is opened
+    mode=ro: a mode=ro reader still writes wal-index read-marks through the
+    mmap'd -shm, which can bump its mtime on writeback (measured), so the
+    live files are never opened by sqlite at all. immutable=1 was rejected:
+    it ignores -wal content (measured: 1093 vs the true 1109 rows). A store
+    mutating mid-copy fails loudly on the snapshot (readonly recovery), never
+    silently. Without sidecars the db is opened in place, mode=ro."""
+    path = Path(db_path).expanduser().resolve()
+    if not path.is_file():
+        raise SystemExit(f"corpus: no such store: {path}")
+    sidecars = [Path(str(path) + suffix) for suffix in ("-wal", "-shm")]
+    if not any(sidecar.exists() for sidecar in sidecars):
+        con = sqlite3.connect(f"file:{quote(str(path))}?mode=ro", uri=True)
+        con.execute("PRAGMA query_only = ON")
+        try:
+            yield con
+        finally:
+            con.close()
+        return
+    with tempfile.TemporaryDirectory(prefix="corpus-snapshot-") as tmp:
+        for file_path in [path, *sidecars]:
+            if file_path.exists():
+                shutil.copyfile(file_path, Path(tmp) / file_path.name)
+        con = sqlite3.connect(f"file:{quote(str(Path(tmp) / path.name))}?mode=ro", uri=True)
+        con.execute("PRAGMA query_only = ON")
+        try:
+            yield con
+        finally:
+            con.close()
+
+
+def harvest_units(con, language=None, workload=None):
+    """Read chunks joined to their embeddings. Returns (unit records sorted
+    by id, counts). One record per distinct content_hash — the plugin stores
+    one embedding per unique text, so several chunks may share a hash; the
+    representative is the min (file_path, start_line, end_line, name,
+    chunk_id), picked deterministically so re-runs are byte-identical."""
+    sql = """
+        SELECT c.content_hash, c.file_path, c.node_type, c.name, c.language,
+               c.start_line, c.end_line, c.chunk_id, e.chunk_text, e.model,
+               e.created_at
+        FROM chunks c
+        JOIN embeddings e ON e.content_hash = c.content_hash
+    """
+    params = []
+    if language:
+        sql += " WHERE c.language = ?"
+        params.append(language)
+    rows = con.execute(sql, params).fetchall()
+
+    by_hash = {}
+    for (content_hash, file_path, node_type, name, lang, start_line, end_line,
+         chunk_id, chunk_text, model, created_at) in rows:
+        unit = {
+            "record": "unit",
+            "id": content_hash,
+            "workload": workload,
+            "text": chunk_text,
+            "file_path": file_path,
+            "node_type": node_type,
+            "name": name,
+            "language": lang,
+            "start_line": start_line,
+            "end_line": end_line,
+        }
+        key = (file_path, start_line, end_line, name or "", chunk_id)
+        prev = by_hash.get(content_hash)
+        if prev is None or key < prev[0]:
+            by_hash[content_hash] = (key, unit, model, created_at)
+    units = [entry[1] for _, entry in sorted(by_hash.items())]
+    models_seen = sorted({entry[2] for entry in by_hash.values()})
+    last_indexed_at = max((entry[3] for entry in by_hash.values()), default=None)
+    return units, {"chunk_rows": len(rows), "units": len(units),
+                   "models_seen": models_seen, "last_indexed_at": last_indexed_at}
+
+
+def cmd_corpus(args):
+    with readonly_store(args.db) as con:
+        meta = dict(con.execute(
+            "SELECT key, value FROM metadata WHERE key IN "
+            "('schema_version', 'index.createdAt', 'index.embeddingProvider',"
+            " 'index.embeddingModel', 'index.embeddingDimensions')"
+        ).fetchall())
+        units, counts = harvest_units(con, language=args.language, workload=args.workload)
+
+    provenance = {
+        "schema": "corpus-jsonl/1",
+        "record": "provenance",
+        "workload": args.workload,
+        "filter": {"language": args.language} if args.language else None,
+        "source_db": display_path(Path(args.db).expanduser()),
+        "source_schema_version": int(meta["schema_version"]) if "schema_version" in meta else None,
+        "embedding": {
+            "provider": meta.get("index.embeddingProvider"),
+            "model": meta.get("index.embeddingModel"),
+            "dimensions": int(meta["index.embeddingDimensions"]) if "index.embeddingDimensions" in meta else None,
+            "models_seen": counts["models_seen"],
+        },
+        "index_created_at": meta.get("index.createdAt"),
+        "last_indexed_at": (
+            iso_utc(counts["last_indexed_at"])
+            if counts["last_indexed_at"] is not None else None
+        ),
+        "counts": {"chunk_rows": counts["chunk_rows"], "units": counts["units"]},
+    }
+    lines = [json.dumps(provenance, separators=(",", ":"))]
+    lines += [json.dumps(unit, separators=(",", ":")) for unit in units]
+    out = args.out.expanduser()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.name + ".tmp")
+    tmp.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+    os.replace(tmp, out)
+    print(
+        f"corpus: wrote {counts['units']} units "
+        f"({counts['chunk_rows']} chunk rows) -> {out}",
+        file=sys.stderr,
+    )
+
+
 def file_sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -280,8 +418,27 @@ def make_parser():
     p_score.add_argument("--out", type=Path, default=None, help="also write the results record here")
     p_score.set_defaults(func=cmd_score)
 
-    p_corpus = sub.add_parser("corpus", help="export corpora from the plugin store (ticket #04)")
-    p_corpus.set_defaults(func=not_implemented("corpus", 4))
+    p_corpus = sub.add_parser(
+        "corpus",
+        help="export a corpus read-only from a plugin store (issue #4)",
+        description=(
+            "Harvest chunks joined to embeddings from a codebase-index plugin"
+            " store, strictly read-only, and freeze them as JSONL"
+            " (schema corpus-jsonl/1): a provenance line, then one line per"
+            " distinct content hash with the embedded text verbatim."
+        ),
+    )
+    p_corpus.add_argument("--db", type=Path, required=True, help="plugin store codebase.db to harvest")
+    p_corpus.add_argument("--out", type=Path, required=True, help="frozen JSONL output path")
+    p_corpus.add_argument(
+        "--workload", choices=["code", "text"], required=True,
+        help="workload label stamped on every unit",
+    )
+    p_corpus.add_argument(
+        "--language", default=None,
+        help="only include chunks with this language (e.g. rust)",
+    )
+    p_corpus.set_defaults(func=cmd_corpus)
 
     p_time = sub.add_parser("time", help="bulk + latency timing runs (ticket #07)")
     p_time.set_defaults(func=not_implemented("time", 7))

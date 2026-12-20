@@ -123,7 +123,8 @@ class ScoreOutFile(unittest.TestCase):
 
 class UnimplementedSubcommands(unittest.TestCase):
     def test_unimplemented_subcommands_exit_2_with_note(self):
-        for name in ("corpus", "time", "report"):
+        # corpus is implemented (tests/test_corpus.py); time/report still stubs.
+        for name in ("time", "report"):
             with self.subTest(command=name):
                 proc = run_cli(name)
                 self.assertEqual(proc.returncode, 2)

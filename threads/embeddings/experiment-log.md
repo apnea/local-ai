@@ -49,12 +49,36 @@ Labels are claimed here before use; the run dir + SETUP.md carry the specifics.
 
 ## Results
 
-_(none yet — scaffold: ticket #03. The `score` subcommand runs end-to-end on the
-bundled fixtures (`fixtures/`) with the stub embedder; the results-record schema it
-emits is `results/1`: embedder + dims, corpus/golden provenance (repo-relative path +
-sha256 + ratification flag), per-workload metrics, held-out subset metrics. No
-blended block: per-workload scores are the decision surface, per the spec's user
-story 7.)_
+_(none yet for scoring — scaffold: ticket #03. The `score` subcommand runs
+end-to-end on the bundled fixtures (`fixtures/`) with the stub embedder; the
+results-record schema it emits is `results/1`: embedder + dims, corpus/golden
+provenance (repo-relative path + sha256 + ratification flag), per-workload
+metrics, held-out subset metrics. No blended block: per-workload scores are the
+decision surface, per the spec's user story 7.)_
+
+- **Corpus export (ticket 02, GitHub issue #4)** — done. The `corpus`
+  subcommand harvests a plugin store and freezes it as `corpus-jsonl/1`:
+  a provenance line (source db, store schema version, embedder config, store
+  index times, counts), then one line per distinct content hash with the
+  plugin's embedded text verbatim (metadata headers included) plus file path,
+  node type, name, language, line span.
+  Read-only discipline: stores with `-wal`/`-shm` sidecars are byte-copied to
+  a private snapshot which is opened `mode=ro`, so sqlite never touches the
+  live files (a bare `mode=ro` reader was measured bumping `-shm` mtime via
+  wal-index read-marks; `immutable=1` was measured dropping un-checkpointed
+  wal content and rejected). Verified: all six live db/-shm/-wal files across
+  both stores unchanged (mtime + size) across exports; harvest times come from
+  the store (`index.createdAt`, max embedding `created_at`), never the wall
+  clock, and re-runs are byte-identical.
+  Frozen corpora (2026-12-20, committed):
+  `corpora/code.jsonl` — minimon, `--language rust`: 915 units (917 chunk
+  rows); `corpora/text.jsonl` — local-ai, all languages: 920 units (1109
+  chunk rows). Regenerate with:
+  `measure-embeddings.py corpus --db ~/src/cosmic-ext-applet-minimon/.opencode/index/codebase.db --workload code --language rust --out threads/embeddings/corpora/code.jsonl`
+  `measure-embeddings.py corpus --db .opencode/index/codebase.db --workload text --out threads/embeddings/corpora/text.jsonl`
+  Idempotency is per store state: the local-ai store is live (885 units at
+  spec time → 920 today), so the text corpus is a point-in-time freeze; a
+  store that changed legitimately exports differently.
 
 Open items carried into the next tickets:
 
@@ -65,3 +89,7 @@ Open items carried into the next tickets:
   mean over entity golden items of (mean cos to relevant − mean cos to hard
   negatives). Revisit against real corpora if it proves uninformative.
 - Arctic variant check (tag vs HF card) still outstanding — preflight before E4.
+- The scorer still reads `corpus/1` JSON docs, not `corpus-jsonl/1`; converting
+  the frozen corpora (or teaching the scorer to read JSONL) lands with the
+  first real-corpus scoring. Golden-set drafting (ticket 03) uses the content
+  hashes in `corpora/*.jsonl` as its corpus id space.
