@@ -131,6 +131,30 @@ def l2_norm(vector):
     return math.sqrt(sum(v * v for v in vector))
 
 
+def renormalize(vector, source=""):
+    """L2-normalize in place-free style; loud on zero or non-finite input —
+    a zero norm would crash the division and a non-finite one (NaN/inf
+    components) would pass silently and shift every cosine."""
+    norm = l2_norm(vector)
+    if not norm or not math.isfinite(norm):
+        raise SystemExit(
+            f"zero or non-finite vector{source} — refusing to renormalize "
+            "(checkpoint the text that made it)"
+        )
+    return [v / norm for v in vector]
+
+
+def truncate_renorm(vector, target):
+    """Client-side MRL truncation (ticket 09): keep the first `target`
+    components and renormalize. Shared by the live embedder and the dump
+    re-score path so the math cannot drift between them."""
+    if target > len(vector):
+        raise SystemExit(
+            f"truncate: target {target} exceeds vector width {len(vector)}"
+        )
+    return renormalize(vector[:target])
+
+
 def cosine(a, b):
     dot = sum(x * y for x, y in zip(a, b))
     if not dot:
@@ -336,15 +360,199 @@ class OllamaEmbedder:
                     f"{self.model}'s served {len(vector)} dims"
                 )
             vector = vector[: self.truncate]
-        norm = l2_norm(vector)
-        # A zero norm would crash the renormalize; a non-finite one (NaN/inf
-        # components) would pass silently and shift every cosine — both fail.
-        if not norm or not math.isfinite(norm):
-            raise SystemExit(
-                f"ollama embed: zero or non-finite vector from {self.model} — "
-                f"refusing to renormalize (checkpoint the text that made it)"
+        return renormalize(vector, source=f" from {self.model}")
+
+
+def load_vectors_jsonl(path):
+    """(provenance, corpus_vecs, query_vecs) from a vectors/1 dump — loud on
+    anything unexpected, mirroring load_corpus's strictness: a skipped row
+    would silently shrink coverage; a drifted width or non-finite component
+    would silently shift every cosine; a zero vector would zero it."""
+    rows = []
+    for lineno, line in enumerate(
+        Path(path).read_text(encoding="utf-8").splitlines(), start=1
+    ):
+        if not line.strip():
+            continue
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError as error:
+            raise SystemExit(f"{path}:{lineno}: not parseable as JSON: {error}")
+    provenance = rows[0] if rows else None
+    if (
+        not isinstance(provenance, dict)
+        or provenance.get("schema") != "vectors/1"
+        or provenance.get("record") != "provenance"
+    ):
+        got = (
+            provenance.get("schema")
+            if isinstance(provenance, dict)
+            else "empty file"
+        )
+        raise SystemExit(
+            f"{path}: expected a vectors/1 provenance line first, got {got!r}"
+        )
+    block = provenance.get("embedder")
+    dims = block.get("dims") if isinstance(block, dict) else None
+    if not isinstance(dims, int) or dims <= 0:
+        raise SystemExit(f"{path}: provenance embedder dims invalid: {dims!r}")
+    corpus_vecs, query_vecs = {}, {}
+    for lineno, row in enumerate(rows[1:], start=2):
+        vector = row.get("vector") if isinstance(row, dict) else None
+        reason = None
+        if (
+            not isinstance(row, dict)
+            or row.get("record") != "vector"
+            or row.get("role") not in ("corpus", "query")
+            or not isinstance(row.get("id"), str)
+        ):
+            reason = "unexpected row shape (expected record=vector, role, id)"
+        elif (
+            not isinstance(vector, list)
+            or not vector
+            or not all(isinstance(v, (int, float)) for v in vector)
+        ):
+            reason = "invalid vector payload"
+        elif len(vector) != dims:
+            reason = (
+                f"width drift: provenance says {dims} dims, vector has "
+                f"{len(vector)}"
             )
-        return [v / norm for v in vector]
+        elif not all(math.isfinite(v) for v in vector):
+            reason = "non-finite component"
+        elif not any(v != 0 for v in vector):
+            reason = "zero vector — it would silently zero every cosine"
+        if reason:
+            raise SystemExit(
+                f"{path}:{lineno}: invalid vector row ({reason}): "
+                f"{str(row)[:140]}"
+            )
+        target = corpus_vecs if row["role"] == "corpus" else query_vecs
+        target[row["id"]] = vector
+    return provenance, corpus_vecs, query_vecs
+
+
+class DumpEmbedder:
+    """Re-score seam (ticket 09): serves recorded vectors (schema vectors/1,
+    written by `score --dump`) instead of embedding anything — the dimension
+    sweep re-scores the same vectors at reduced widths with no re-embedding.
+
+    Several dumps load into one view (the mixed-corpus shape: a text dump
+    and a code dump from two runs of the same candidate). The recorded
+    provenance must agree across dumps (same embedder block, same corpus
+    sha256 set, same golden sha256), duplicate ids must carry identical
+    vectors (two runs of the same candidate share golden queries verbatim),
+    and vectors are checked for width drift, non-finite and zero entries at
+    load. Truncation applies at serve time via the shared truncate_renorm,
+    so a re-score at 768/512 dims is exactly what a live truncated run
+    would have computed."""
+
+    def __init__(self, dump_paths, truncate=None):
+        self.dump_paths = [display_path(p) for p in dump_paths]
+        self.dump_sha256s = [file_sha256(p) for p in dump_paths]
+        self.embedder_block = None
+        self.native_dims = None
+        self.corpus_sha256s = None
+        self.golden_sha256 = None
+        self.corpus_vecs = {}
+        self.query_vecs = {}
+        for path, sha in zip(dump_paths, self.dump_sha256s):
+            provenance, corpus_vecs, query_vecs = load_vectors_jsonl(path)
+            block = provenance["embedder"]
+            if self.embedder_block is None:
+                self.embedder_block = block
+                self.native_dims = block["dims"]
+                self.corpus_sha256s = sorted(provenance["corpus"]["sha256s"])
+                self.golden_sha256 = provenance["golden"]["sha256"]
+            else:
+                if block != self.embedder_block:
+                    raise SystemExit(
+                        f"{path}: embedder provenance differs from an "
+                        f"earlier dump ({block} vs {self.embedder_block}) — "
+                        "one view cannot mix embedders"
+                    )
+                if sorted(provenance["corpus"]["sha256s"]) != self.corpus_sha256s:
+                    raise SystemExit(
+                        f"{path}: corpus provenance differs from an earlier "
+                        "dump — one view cannot mix corpora"
+                    )
+                if provenance["golden"]["sha256"] != self.golden_sha256:
+                    raise SystemExit(
+                        f"{path}: golden provenance differs from an earlier "
+                        "dump — one view cannot mix golden sets"
+                    )
+            self._merge(self.corpus_vecs, corpus_vecs, "corpus", path)
+            self._merge(self.query_vecs, query_vecs, "query", path)
+        if truncate is not None:
+            if truncate > self.native_dims:
+                raise SystemExit(
+                    f"score: truncation target {truncate} exceeds the "
+                    f"dump's native width {self.native_dims}"
+                )
+            if truncate < 1:
+                raise SystemExit(
+                    f"score: truncation target must be >= 1, got {truncate}"
+                )
+        self.truncate = truncate
+
+    @staticmethod
+    def _merge(target, incoming, role, path):
+        for key, vector in incoming.items():
+            if key in target and target[key] != vector:
+                raise SystemExit(
+                    f"{path}: conflicting {role} vectors for {key!r} across "
+                    "dumps — refusing to pick one"
+                )
+            target[key] = vector
+
+    @property
+    def name(self):
+        return self.embedder_block["name"]
+
+    @property
+    def dims(self):
+        """Effective width: truncation target when set, else native."""
+        return self.truncate if self.truncate is not None else self.native_dims
+
+    @property
+    def params(self):
+        return {**self.embedder_block.get("params", {}), "truncate": self.truncate}
+
+    def vectors_for(self, corpus, golden):
+        """(corpus id -> vector, query vectors in golden order), truncated +
+        renormalized at serve time when truncate is set. Loud on any corpus
+        or golden id the dumps don't cover — vectors recorded against other
+        content must never pass for this corpus's."""
+        missing = sorted(cid for cid in corpus if cid not in self.corpus_vecs)
+        if missing:
+            raise SystemExit(
+                f"score: dump(s) missing vectors for {len(missing)} corpus "
+                f"ids (first: {missing[0]!r}) — the corpus is not the one "
+                "these vectors were recorded against"
+            )
+        missing_q = [
+            item["id"] for item in golden if item["id"] not in self.query_vecs
+        ]
+        if missing_q:
+            raise SystemExit(
+                f"score: dump(s) missing query vectors for golden items "
+                f"(first: {missing_q[0]!r})"
+            )
+        wanted = set(corpus)
+        corpus_vecs = {
+            cid: self._serve(vector)
+            for cid, vector in self.corpus_vecs.items()
+            if cid in wanted
+        }
+        query_vecs = [
+            self._serve(self.query_vecs[item["id"]]) for item in golden
+        ]
+        return corpus_vecs, query_vecs
+
+    def _serve(self, vector):
+        if self.truncate is not None:
+            return truncate_renorm(vector, self.truncate)
+        return vector  # native width: stored post-renormalization
 
 
 def load_corpus(path):
@@ -591,11 +799,10 @@ def workload_pools(corpus):
     return pools
 
 
-def score_all(corpus, golden, embedder, on_vectors=None):
-    """Score every workload; optionally hand the raw vectors to `on_vectors`
-    (corpus_id -> vector, and [(golden item id, query vector)]) so `--dump`
-    can persist them (schema vectors/1) — the persistence never changes the
-    embedding calls or the metrics."""
+def score_from_vectors(corpus, golden, corpus_vecs, query_vecs):
+    """Metric core over precomputed vectors: rank each golden item against
+    its workload pool and aggregate per workload. Used by the live embedder
+    path and the dump re-score path alike — one metric implementation."""
     corpus_ids = workload_pools(corpus)
     used = {item["workload"] for item in golden}
     for wl in sorted(used):
@@ -605,16 +812,11 @@ def score_all(corpus, golden, embedder, on_vectors=None):
                 f"golden workload {wl!r} has no corpus units to rank against "
                 f"(corpus workloads present: {present})"
             )
-    flat = [corpus[cid]["text"] for wl in WORKLOADS for cid in corpus_ids[wl]]
-    corpus_vecs = dict(zip(
-        [cid for wl in WORKLOADS for cid in corpus_ids[wl]],
-        embedder.embed(flat),
-    ))
-    query_vecs = embedder.embed([item["query"] for item in golden], query=True)
-    if on_vectors is not None:
-        on_vectors(
-            corpus_vecs,
-            list(zip((item["id"] for item in golden), query_vecs)),
+    missing = sorted(cid for cid in corpus if cid not in corpus_vecs)
+    if missing:
+        raise SystemExit(
+            f"score: no vector for corpus id {missing[0]!r} — vectors and "
+            "corpus disagree"
         )
 
     per_item = {}
@@ -646,6 +848,35 @@ def score_all(corpus, golden, embedder, on_vectors=None):
     return record_metrics
 
 
+def score_all(corpus, golden, embedder, on_vectors=None):
+    """Embed the corpus and queries, then score (score_from_vectors);
+    optionally hand the raw vectors to `on_vectors` (corpus_id -> vector,
+    and [(golden item id, query vector)]) so `--dump` can persist them
+    (schema vectors/1) — the persistence never changes the embedding calls
+    or the metrics."""
+    corpus_ids = workload_pools(corpus)
+    used = {item["workload"] for item in golden}
+    for wl in sorted(used):
+        if not corpus_ids[wl]:
+            present = sorted({it["workload"] for it in corpus.values()})
+            raise SystemExit(
+                f"golden workload {wl!r} has no corpus units to rank against "
+                f"(corpus workloads present: {present})"
+            )
+    flat = [corpus[cid]["text"] for wl in WORKLOADS for cid in corpus_ids[wl]]
+    corpus_vecs = dict(zip(
+        [cid for wl in WORKLOADS for cid in corpus_ids[wl]],
+        embedder.embed(flat),
+    ))
+    query_vecs = embedder.embed([item["query"] for item in golden], query=True)
+    if on_vectors is not None:
+        on_vectors(
+            corpus_vecs,
+            list(zip((item["id"] for item in golden), query_vecs)),
+        )
+    return score_from_vectors(corpus, golden, corpus_vecs, query_vecs)
+
+
 def cmd_score(args):
     # Dumps must stay native-width: truncation belongs to re-scoring a dump
     # (ticket 09), and a truncated dump could never be re-widened. Checked
@@ -657,23 +888,70 @@ def cmd_score(args):
             "— run it without --truncate-dims; truncation belongs to "
             "re-scoring a recorded dump (ticket 09)"
         )
+    if args.from_dump and args.dump:
+        raise SystemExit(
+            "score: --dump and --from-dump are mutually exclusive — a "
+            "re-score replays recorded vectors and writes results, not "
+            "new dumps"
+        )
+    if args.from_dump and args.candidate is not None:
+        raise SystemExit(
+            "score: --from-dump replays recorded vectors — no embedder is "
+            "built, so --candidate does not apply"
+        )
+    if args.from_dump and args.embedder != "stub":
+        raise SystemExit(
+            "score: --from-dump replays recorded vectors — drop --embedder"
+        )
     corpus_paths = args.corpus or [THREAD_DIR / "fixtures" / "corpus-fixture.json"]
     corpus = load_corpora(corpus_paths)
     golden, ratified = load_golden(args.golden)
     expanded_golden, mapping = map_golden_refs(corpus, golden, args.golden)
-    embedder = make_embedder(
-        args.embedder, candidate=args.candidate, truncate=args.truncate_dims
-    )
-    collected = {}
 
-    def collect_vectors(corpus_vecs, query_pairs):
-        collected["corpus"] = corpus_vecs
-        collected["queries"] = query_pairs
+    from_dump_block = None
+    if args.from_dump:
+        embedder = DumpEmbedder(args.from_dump, truncate=args.truncate_dims)
+        corpus_shas = sorted(file_sha256(p) for p in corpus_paths)
+        if embedder.corpus_sha256s != corpus_shas:
+            raise SystemExit(
+                "score: dump corpus provenance (sha256s "
+                f"{embedder.corpus_sha256s}) does not match the --corpus "
+                f"files ({corpus_shas}) — these vectors were not recorded "
+                "against this corpus"
+            )
+        golden_sha = file_sha256(args.golden)
+        if embedder.golden_sha256 != golden_sha:
+            raise SystemExit(
+                "score: dump golden provenance (sha256 "
+                f"{embedder.golden_sha256}) does not match --golden "
+                f"({golden_sha}) — the golden set changed since these "
+                "vectors were recorded"
+            )
+        corpus_vecs, query_vecs = embedder.vectors_for(corpus, expanded_golden)
+        metrics = score_from_vectors(
+            corpus, expanded_golden, corpus_vecs, query_vecs
+        )
+        from_dump_block = {
+            "paths": embedder.dump_paths,
+            "sha256s": embedder.dump_sha256s,
+            "corpus_sha256s": embedder.corpus_sha256s,
+            "golden_sha256": embedder.golden_sha256,
+        }
+    else:
+        embedder = make_embedder(
+            args.embedder, candidate=args.candidate, truncate=args.truncate_dims
+        )
+        collected = {}
 
-    metrics = score_all(
-        corpus, expanded_golden, embedder,
-        on_vectors=collect_vectors if args.dump else None,
-    )
+        def collect_vectors(corpus_vecs, query_pairs):
+            collected["corpus"] = corpus_vecs
+            collected["queries"] = query_pairs
+
+        metrics = score_all(
+            corpus, expanded_golden, embedder,
+            on_vectors=collect_vectors if args.dump else None,
+        )
+
     record = {
         "schema": "results/1",
         "embedder": {"name": embedder.name, "params": embedder.params, "dims": embedder.dims},
@@ -688,6 +966,8 @@ def cmd_score(args):
         },
         "metrics": metrics,
     }
+    if from_dump_block:
+        record["from_dump"] = from_dump_block
     if args.dump:
         # Dump writes never change the metrics (score_all's embedding calls
         # are identical; the dump is derived after the fact).
@@ -1642,6 +1922,14 @@ def make_parser():
              " provenance line, then one line per corpus id and per golden"
              " query) so a later pass re-scores with no re-embedding"
              " (tickets 08/09)",
+    )
+    p_score.add_argument(
+        "--from-dump", type=Path, action="append", default=None,
+        help="re-score recorded vectors instead of embedding (ticket 09):"
+             " one or more vectors/1 dumps from `score --dump`; combine"
+             " with --truncate-dims for the dimension sweep. Provenance"
+             " (corpus/golden sha256s) is checked against the files being"
+             " scored",
     )
     p_score.add_argument("--out", type=Path, default=None, help="also write the results record here")
     p_score.set_defaults(func=cmd_score)
