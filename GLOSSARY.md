@@ -45,6 +45,12 @@ A thread's repeatable measurement harness: fixed prompts/tasks, fixed methodolog
 engine-reported numbers, temperature 0, warmup discarded, raw dumps to the thread's `runs/`.
 _Avoid_: benchmark script, tester
 
+**Harness**:
+The shared quality-test instrument (`harness/`): the same coding task given to a local
+stack and to an OpenCode agent, blind-scored against pre-written tests. The instrument
+belongs to the repo root; its results belong to the ordering thread's `runs/`.
+_Avoid_: benchmark, eval suite
+
 ### Measurement discipline
 
 **Quick screen**:
@@ -75,8 +81,11 @@ _Avoid_: baseline (reserved for a thread's own starting config)
 
 **Incumbent**:
 The local stack currently doing a job by default; the setup a thread's **candidates**
-are trying to beat on quality or cost. Every incumbent also runs as a **reference row**
-in its own replacement thread.
+are trying to beat on quality or cost. Each **job** has its own incumbent — a box
+serves several jobs and thus several incumbents (e.g. the heavy serving stack, the
+embeddings server). Every incumbent also runs as a **reference row** in its own
+replacement thread; its serving definition lives in `docker-compose.yml` (or the
+equivalent), and the adopting thread's experiment log records why.
 _Avoid_: default, champion
 
 **Judge**:
