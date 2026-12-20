@@ -19,4 +19,5 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
 Scaffolding and execution are separate gates: present the finished setup and wait for
 an explicit go before executing anything that loads models, starts/stops containers,
 or runs measurement batches. Read `docs/ops-gotchas.md` (VRAM, mounts, engine flags)
-before any such run.
+before any such run. When finishing a thread, promote experiment-log caveats that
+generalize beyond the thread into `docs/ops-gotchas.md` (one line + back-pointer).
