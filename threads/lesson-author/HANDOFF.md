@@ -10,7 +10,7 @@ through `2f2fc19`). A local-LLM experimentation box (GTX 1070 8GB sm_61, 64GB RA
 Docker) organized into self-contained experiment threads under `threads/`.
 Read first: `README.md` (thread index + container management), `GLOSSARY.md`
 (experiment thread, run label, experiment log, reference row, incumbent, judge),
-`docs/ops-gotchas.md` (GPU/serving gotchas — read before any engine work).
+`docs/operations.md` (GPU/serving gotchas — read before any engine work).
 
 The active thread is `threads/lesson-author/`: finding the sweet-spot
 local model for the **Author role** of the teaching repo's lesson production system
@@ -57,7 +57,7 @@ findings, run table with verdicts, open items.
 
 ## Environment gotchas
 
-Read `docs/ops-gotchas.md` first. The three that will bite fastest: (1) only one
+Read `docs/operations.md` first. The three that will bite fastest: (1) only one
 Strata container at a time, and ollama/llama.cpp GPU work needs it stopped; (2)
 ollama placement is decided at model-load time — stop ALL ollama models (nomic
 auto-reloads) and load with VRAM free, else decode drops ~2.6×; (3) ollama thinking
