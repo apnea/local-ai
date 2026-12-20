@@ -86,11 +86,16 @@ docs, constrained to what this box can serve.
 _Avoid_: research note (that's the artifact a survey writes)
 
 **Baseline**:
-A model or stack measured for comparison but not a candidate; it sets the quality bar,
-never wins. A thread trying to replace a stack that currently does a job must run that
-stack as a baseline — no replacing without measuring what's being replaced.
-_Avoid_: reference row, incumbent (old names); also avoid "baseline" for the thread's
-own starting config — say "starting config" or "out-of-box"
+A thread's own starting configuration — the point its experiments compare against
+(e.g. Q0 out-of-box). Thread-relative by definition; a thread has exactly one.
+_Avoid_: using it for external comparison models (that's a reference)
+
+**Reference**:
+A model or stack measured for comparison that is neither a candidate nor the
+thread's baseline; it sets the quality bar, never wins. A thread trying to replace
+a stack that currently does a job must run that stack as a reference — no replacing
+without measuring what's being replaced.
+_Avoid_: reference row, incumbent (old names)
 
 **Judge**:
 The model or human scoring output quality when checklists can't; blind where feasible.
