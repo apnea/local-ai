@@ -1,0 +1,14 @@
+{
+  "schema": "corpus/1",
+  "name": "fixture",
+  "items": [
+    { "id": "fx-t1", "workload": "text", "text": "Espresso extraction depends on pressure and temperature" },
+    { "id": "fx-t2", "workload": "text", "text": "Sourdough starter fermentation schedule" },
+    { "id": "fx-t3", "workload": "text", "text": "City cycling commuters use protected lanes" },
+    { "id": "fx-t4", "workload": "text", "text": "Bread starter schedule notes for beginners" },
+    { "id": "fx-c1", "workload": "code", "text": "fn retry_with_backoff(attempts: u32) { loop { attempt; sleep(backoff); } }" },
+    { "id": "fx-c2", "workload": "code", "text": "fn parse_config(path: &Path) -> Result<Config, Error> { read; parse; }" },
+    { "id": "fx-e1", "workload": "entity", "text": "Alice Paget, principal flautist" },
+    { "id": "fx-e2", "workload": "entity", "text": "Bob Meridian, stationmaster" }
+  ]
+}

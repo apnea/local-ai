@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""Measure script for the embeddings thread (GitHub issue #2, spec).
+
+One external seam, this CLI; one internal, test-only seam, the embedder
+interface `embed(texts) -> vectors` (L2-normalized float vectors per text),
+implemented by the stub here and by the ollama /v1/embeddings client later
+(ticket #04). Tests drive the CLI externally with the stub — no ollama, no
+VRAM, no network. Runs that load models are gated (GO-gate tickets).
+
+Subcommands:
+  score    Score a corpus + golden set per workload: Hit@3/Hit@5, MRR,
+           nDCG@10, cosine separation for entity pairs. Emits a results
+           record (JSON, schema `results/1`) on stdout.
+  corpus   Export corpora read-only from the codebase-index plugin store
+           (ticket #04). Not implemented yet.
+  time     Bulk-indexing throughput + query latency (ticket #07). Not
+           implemented yet.
+  report   Per-workload Pareto report (ticket #10). Not implemented yet.
+
+Scoring is deterministic: cosine similarity over embedder vectors, ranked
+per workload against that workload's corpus items only (ties break by item
+id). Golden items reference corpus ids, `relevant` ordered best-first;
+entity items carry `hard_negatives`; any item may be `held_out`.
+
+Stdlib only.
+"""
+
+import argparse
+import hashlib
+import json
+import math
+import re
+import sys
+from pathlib import Path
+
+THREAD_DIR = Path(__file__).resolve().parent
+WORKLOADS = ("text", "code", "entity")
+RANK_CUTOFFS = (3, 5)
+NDCG_K = 10
+AGG_KEYS = ("hit@3", "hit@5", "mrr", "ndcg@10")
+
+_TOKEN_RE = re.compile(r"[a-z0-9]+")
+
+
+def tokenize(text):
+    return _TOKEN_RE.findall(text.lower())
+
+
+class StubEmbedder:
+    """Deterministic offline embedder: unigram bag-of-words, L2-normalized.
+
+    Fits its vocabulary on the first embed() call (the corpus batch, in the
+    scorer's order) and reuses it afterwards; unseen tokens contribute
+    nothing. Identical input -> identical vectors; overlapping vocabulary ->
+    proportional cosine similarity. Production embedders differ (fixed dims,
+    model-dependent similarity), which is the point of the seam.
+    """
+
+    name = "stub"
+
+    def __init__(self):
+        self._vocab = None
+
+    @property
+    def dims(self):
+        return 0 if self._vocab is None else len(self._vocab)
+
+    def embed(self, texts):
+        if self._vocab is None:
+            vocab = set()
+            for text in texts:
+                vocab.update(tokenize(text))
+            self._vocab = {tok: i for i, tok in enumerate(sorted(vocab))}
+        vectors = []
+        for text in texts:
+            vec = [0.0] * len(self._vocab)
+            for tok in tokenize(text):
+                idx = self._vocab.get(tok)
+                if idx is not None:
+                    vec[idx] += 1.0
+            norm = math.sqrt(sum(v * v for v in vec))
+            if norm:
+                vec = [v / norm for v in vec]
+            vectors.append(vec)
+        return vectors
+
+
+def cosine(a, b):
+    dot = sum(x * y for x, y in zip(a, b))
+    if not dot:
+        return 0.0
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    if not na or not nb:
+        return 0.0
+    return dot / (na * nb)
+
+
+def load_corpus(path):
+    doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    if doc.get("schema") != "corpus/1":
+        raise SystemExit(f"{path}: expected schema corpus/1, got {doc.get('schema')!r}")
+    items = {}
+    for item in doc.get("items", []):
+        for field in ("id", "workload", "text"):
+            if field not in item:
+                raise SystemExit(f"{path}: corpus item missing {field!r}: {item}")
+        if item["workload"] not in WORKLOADS:
+            raise SystemExit(
+                f"{path}: corpus item {item['id']}: unknown workload {item['workload']!r}"
+            )
+        if item["id"] in items:
+            raise SystemExit(f"{path}: duplicate corpus id {item['id']!r}")
+        items[item["id"]] = item
+    return items
+
+
+def load_golden(path):
+    doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    if doc.get("schema") != "golden/1":
+        raise SystemExit(f"{path}: expected schema golden/1, got {doc.get('schema')!r}")
+    items = []
+    for item in doc.get("items", []):
+        for field in ("id", "workload", "query", "relevant"):
+            if field not in item:
+                raise SystemExit(f"{path}: golden item missing {field!r}: {item}")
+        if item["workload"] not in WORKLOADS:
+            raise SystemExit(
+                f"{path}: golden item {item['id']}: unknown workload {item['workload']!r}"
+            )
+        if not item["relevant"]:
+            raise SystemExit(f"{path}: golden item {item['id']}: empty relevant list")
+        items.append(item)
+    return items, bool(doc.get("ratified", False))
+
+
+def check_golden_ids(corpus, golden, golden_path):
+    for item in golden:
+        for ref in item["relevant"] + item.get("hard_negatives", []):
+            if ref not in corpus:
+                raise SystemExit(
+                    f"{golden_path}: golden item {item['id']} references "
+                    f"unknown corpus id {ref!r}"
+                )
+
+
+def rank_workload(query_vec, corpus_ids, corpus_vecs):
+    scored = [
+        (cosine(query_vec, corpus_vecs[cid]), cid) for cid in corpus_ids
+    ]
+    scored.sort(key=lambda pair: (-pair[0], pair[1]))
+    return scored
+
+
+def item_metrics(ranked, relevant):
+    ranks = {cid: pos for pos, (_, cid) in enumerate(ranked, start=1)}
+    first = min((ranks[cid] for cid in relevant if cid in ranks), default=None)
+    metrics = {}
+    for k in RANK_CUTOFFS:
+        metrics[f"hit@{k}"] = 1.0 if first is not None and first <= k else 0.0
+    metrics["mrr"] = 1.0 / first if first is not None else 0.0
+    grades = {cid: len(relevant) - i for i, cid in enumerate(relevant)}
+    dcg = sum(
+        grades[cid] / math.log2(pos + 1)
+        for pos, (_, cid) in enumerate(ranked[:NDCG_K], start=1)
+        if cid in grades
+    )
+    ideal = sorted(grades.values(), reverse=True)
+    idcg = sum(g / math.log2(i + 1) for i, g in enumerate(ideal, start=1))
+    metrics["ndcg@10"] = dcg / idcg if idcg else 0.0
+    return metrics, ranks
+
+
+def aggregate(blocks, extra_keys=()):
+    if not blocks:
+        return None
+    keys = list(AGG_KEYS) + list(extra_keys)
+    agg = {"n": len(blocks)}
+    for key in keys:
+        values = [b[key] for b in blocks if key in b]
+        if values:
+            agg[key] = round(sum(values) / len(values), 6)
+    return agg
+
+
+def score_all(corpus, golden, embedder):
+    corpus_ids = {wl: [cid for cid, it in corpus.items() if it["workload"] == wl] for wl in WORKLOADS}
+    flat = [corpus[cid]["text"] for wl in WORKLOADS for cid in corpus_ids[wl]]
+    corpus_vecs = dict(zip(
+        [cid for wl in WORKLOADS for cid in corpus_ids[wl]],
+        embedder.embed(flat),
+    ))
+    query_vecs = embedder.embed([item["query"] for item in golden])
+
+    per_item = {}
+    for item, qvec in zip(golden, query_vecs):
+        wl = item["workload"]
+        ranked = rank_workload(qvec, corpus_ids[wl], corpus_vecs)
+        metrics, ranks = item_metrics(ranked, item["relevant"])
+        if wl == "entity" and item.get("hard_negatives"):
+            pos = [cosine(qvec, corpus_vecs[cid]) for cid in item["relevant"]]
+            neg = [cosine(qvec, corpus_vecs[cid]) for cid in item["hard_negatives"]]
+            metrics["separation"] = sum(pos) / len(pos) - sum(neg) / len(neg)
+        per_item[item["id"]] = (item, metrics)
+
+    per_workload = {}
+    for wl in WORKLOADS:
+        blocks = [m for (item, m) in per_item.values() if item["workload"] == wl]
+        agg = aggregate(blocks, extra_keys=("separation",))
+        if agg is not None:
+            per_workload[wl] = agg
+
+    held_out = [m for (item, m) in per_item.values() if item.get("held_out")]
+    record_metrics = {
+        "per_workload": per_workload,
+        "blended": aggregate([m for _, m in per_item.values()]),
+    }
+    if held_out:
+        record_metrics["held_out"] = aggregate(held_out)
+    return record_metrics
+
+
+def cmd_score(args):
+    corpus = load_corpus(args.corpus)
+    golden, ratified = load_golden(args.golden)
+    check_golden_ids(corpus, golden, args.golden)
+    embedder = make_embedder(args.embedder)
+    metrics = score_all(corpus, golden, embedder)
+    record = {
+        "schema": "results/1",
+        "embedder": {"name": embedder.name, "params": {}, "dims": embedder.dims},
+        "corpus": {"path": str(args.corpus), "sha256": file_sha256(args.corpus)},
+        "golden": {
+            "path": str(args.golden),
+            "sha256": file_sha256(args.golden),
+            "ratified": ratified,
+        },
+        "metrics": metrics,
+    }
+    line = json.dumps(record, indent=2)
+    print(line)
+    if args.out:
+        Path(args.out).write_text(line + "\n", encoding="utf-8")
+
+
+def file_sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def make_embedder(name):
+    if name == "stub":
+        return StubEmbedder()
+    raise SystemExit(f"unknown embedder {name!r}")  # ollama client lands with ticket #06
+
+
+def not_implemented(name, ticket):
+    def handler(_args):
+        print(f"{name}: not implemented yet (ticket #{ticket})", file=sys.stderr)
+        raise SystemExit(2)
+
+    return handler
+
+
+def make_parser():
+    parser = argparse.ArgumentParser(
+        prog="measure-embeddings.py", description=__doc__.splitlines()[0]
+    )
+    sub = parser.add_subparsers(dest="command", required=True, metavar="command")
+
+    p_score = sub.add_parser("score", help="score a corpus + golden set (stub or ollama)")
+    p_score.add_argument("--corpus", type=Path, default=THREAD_DIR / "fixtures" / "corpus-fixture.json")
+    p_score.add_argument("--golden", type=Path, default=THREAD_DIR / "fixtures" / "golden-fixture.json")
+    p_score.add_argument("--embedder", choices=["stub"], default="stub")
+    p_score.add_argument("--out", type=Path, default=None, help="also write the results record here")
+    p_score.set_defaults(func=cmd_score)
+
+    p_corpus = sub.add_parser("corpus", help="export corpora from the plugin store (ticket #04)")
+    p_corpus.set_defaults(func=not_implemented("corpus", 4))
+
+    p_time = sub.add_parser("time", help="bulk + latency timing runs (ticket #07)")
+    p_time.set_defaults(func=not_implemented("time", 7))
+
+    p_report = sub.add_parser("report", help="per-workload Pareto report (ticket #10)")
+    p_report.set_defaults(func=not_implemented("report", 10))
+
+    return parser
+
+
+def main(argv=None):
+    args = make_parser().parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

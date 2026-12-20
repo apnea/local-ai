@@ -1,0 +1,11 @@
+{
+  "schema": "golden/1",
+  "ratified": false,
+  "items": [
+    { "id": "g1", "workload": "text", "query": "espresso pressure", "relevant": ["fx-t1"] },
+    { "id": "g2", "workload": "text", "query": "fermentation", "relevant": ["fx-t2"], "held_out": true },
+    { "id": "g3", "workload": "text", "query": "starter schedule notes", "relevant": ["fx-t2"] },
+    { "id": "g4", "workload": "code", "query": "retry backoff", "relevant": ["fx-c1"] },
+    { "id": "g5", "workload": "entity", "query": "alice paget", "relevant": ["fx-e1"], "hard_negatives": ["fx-e2"] }
+  ]
+}
