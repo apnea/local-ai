@@ -103,3 +103,11 @@ _Avoid_: reference row, incumbent (old names)
 **Judge**:
 The model or human scoring output quality when checklists can't; blind where feasible.
 _Avoid_: grader, evaluator
+
+**Variant**:
+A sweep-only derivation of a frozen **corpus**, made client-side by the measure script's
+`variants` subcommand (fixed-window re-chunking or metadata-header strip; ticket 08).
+Unit ids are content hashes of the derived text; each unit carries `parent_id` plus
+`window_index` or `stripped_header`. The plugin owns the original chunking; variants
+never feed back into it.
+_Avoid_: rechunk (as a noun), synthetic corpus

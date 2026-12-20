@@ -171,18 +171,24 @@ subset. No blended block — per-workload is the decision surface (story 7).
   127 code / 10 text units (2-line headers), handled.
   Exports frozen (`corpora/`): `text-256` 1065 units (1112 rows), `text-512`
   954 (954; 34 units >512 words, max 946 — hence none split at 1024:
-  `text-1024` 920/920), `code-noheader` 915 (915). Sweep arms bound units at
-  ≤1024 words (≈1.3–1.9k BPE tokens, word- vs char-based estimates) — under
-  2k-ctx on both, so the caveat shrinks for those arms. Still open before
-  the ticket-08 gate: golden relevance mapped onto derived units
-  (containment rule proposed), and the top-2 configs per workload for
-  scoring (text: E2/E0; code: E3/E4).
+  `text-1024` 920/920), `code-noheader` 915 (915). `text-1024` is a boundary
+  arm, not a chunk-size arm: with no unit over 946 words it splits nothing
+  (76 windows differ from their parent only by edge-whitespace trim) and
+  will score parent-like — do not read it as evidence about chunk size.
+  Sweep arms bound units at ≤1024 words (≈1.3–1.9k BPE tokens, word- vs
+  char-based estimates) — under 2k-ctx on both, so the caveat shrinks for
+  those arms. Still open before the ticket-08 gate: golden relevance mapped
+  onto derived units (containment rule proposed), the top-2 configs per
+  workload for scoring (text: E2/E0; code: E3/E4), and the operator's eye on
+  the token proxy (spec says "tokens", arms count words — fine for a
+  relative sweep, but the gate should bless it).
 
 ## Open items
 
 - Chunk-sweep design (ticket 08): DECIDED 2026-12-20 (client-side, see the
   Results entry) — remaining pre-gate work: golden relevance mapping onto
-  derived units; top-2 configs already indicated by the bake-off.
+  derived units; top-2 configs already indicated by the bake-off; operator
+  blessing of the words-as-token proxy at the gate.
 - 2k-ctx truncation caveat (above) — sweep arms bound units at ≤1024 words
   (≈1.3–1.9k BPE tokens, word- vs char-based estimates), under 2k on both;
   the caveat still applies to parent-chunk scoring (tickets 06/07 records).

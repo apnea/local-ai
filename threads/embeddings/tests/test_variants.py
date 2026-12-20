@@ -131,11 +131,10 @@ class VariantsWindow(unittest.TestCase):
         self.assertEqual(self.export("--window", "4").returncode, 0)
         self.assertEqual(self.out.read_bytes(), first)
 
-
     def test_identical_windows_from_two_parents_dedupe_to_min_parent(self):
-        # The same 4-word text appears in two parents; window 0 of each is
-        # identical, so one derived unit survives and both parents' text
-        # rounds the same way.
+        # The same 6-word text in two parents yields two identical windows
+        # each; both dedupe (4 derived rows -> 2 units) and the shared
+        # window's representative is the min parent id.
         dup = "same four words here"
         write_parent(self.parent, "text", [
             text_unit("t" + "a" * 15, dup + " tail words", file_path="docs/a.md"),

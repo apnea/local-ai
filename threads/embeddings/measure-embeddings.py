@@ -734,6 +734,9 @@ def strip_header(text, unit_id):
     headerless unit. A header-like prefix without the blank separator fails
     loudly — the rule refuses to guess where a header ends."""
     lines = text.split("\n")
+    # Headerless when line 2 isn't the header's 'in <path>' — including the
+    # degenerate both-lines-'in '-prefixed case, where line 1 ('<Language>
+    # <type>') can't be an 'in ' line, so there is no header to strip.
     if len(lines) < 3 or lines[0].startswith("in ") or not lines[1].startswith("in "):
         return None, text
     header_lines = 3 if lines[2].startswith("Purpose: ") else 2
@@ -744,6 +747,27 @@ def strip_header(text, unit_id):
             f"refusing to guess (checkpoint the unit)"
         )
     return "\n".join(lines[:header_lines]), "\n".join(lines[header_lines + 1 :])
+
+
+def variant_record(parent, vid, text, extra):
+    """One derived unit: content-hash id, parent traceability, the parent's
+    metadata inherited for context, plus the arm's extra fields
+    (window_index / stripped_header). Field order is the frozen on-disk
+    order — json.dumps preserves insertion order."""
+    return {
+        "record": "unit",
+        "id": vid,
+        "workload": parent["workload"],
+        "text": text,
+        "parent_id": parent["id"],
+        **extra,
+        "file_path": parent["file_path"],
+        "node_type": parent["node_type"],
+        "name": parent["name"],
+        "language": parent["language"],
+        "start_line": parent["start_line"],
+        "end_line": parent["end_line"],
+    }
 
 
 def cmd_variants(args):
@@ -772,97 +796,52 @@ def cmd_variants(args):
             f"the code arm)"
         )
 
+    # Each arm produces derived rows as (sort_key, parent, extra, text):
+    # sort_key is the representative rule for dedupe (min wins, mirroring
+    # the parent harvest's deterministic representative), extra carries the
+    # arm's traceability fields.
     if args.window is not None:
+        transform = {
+            "window_words": args.window,
+            # Real BPE tokenizers average ~1.3 tokens per word; the sweep
+            # compares window sizes relative to each other, so the proxy
+            # only has to be monotonic — recorded here so no reader
+            # mistakes word counts for true model tokens.
+            "token_model": "whitespace-word (1 word ~ 1 token)",
+        }
         derived = []
         for parent in units.values():
             for index, text in enumerate(
                 split_fixed_windows(parent["text"], args.window, parent["id"])
             ):
-                derived.append((parent, index, text))
-        records_by_id = {}
-        for parent, index, text in derived:
-            vid = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
-            # Same derived text from several parents dedupes like the parent
-            # harvest does (one unit per distinct content hash); the
-            # representative is min (parent_id, window_index).
-            key = (parent["id"], index)
-            prev = records_by_id.get(vid)
-            if prev is None or key < (prev["parent_id"], prev["window_index"]):
-                records_by_id[vid] = {
-                    "record": "unit",
-                    "id": vid,
-                    "workload": parent["workload"],
-                    "text": text,
-                    "parent_id": parent["id"],
-                    "window_index": index,
-                    "file_path": parent["file_path"],
-                    "node_type": parent["node_type"],
-                    "name": parent["name"],
-                    "language": parent["language"],
-                    "start_line": parent["start_line"],
-                    "end_line": parent["end_line"],
-                }
-        records = sorted(
-            records_by_id.values(), key=lambda r: (r["parent_id"], r["window_index"])
-        )
-        provenance = {
-            "schema": "corpus-jsonl/1",
-            "record": "provenance",
-            "workload": parent_workload,
-            "transform": {
-                "window_words": args.window,
-                # Real BPE tokenizers average ~1.3 tokens per word; the sweep
-                # compares window sizes relative to each other, so the proxy
-                # only has to be monotonic — recorded here so no reader
-                # mistakes word counts for true model tokens.
-                "token_model": "whitespace-word (1 word ~ 1 token)",
-            },
-            "parent": {
-                "path": display_path(args.corpus),
-                "sha256": file_sha256(args.corpus),
-                "units": len(units),
-            },
-            "counts": {"derived_rows": len(derived), "units": len(records)},
-        }
-        write_corpus_jsonl(args.out, provenance, records)
-        print(
-            f"variants: wrote {len(records)} units "
-            f"({len(derived)} derived rows) -> {args.out.expanduser()}",
-            file=sys.stderr,
-        )
-        return
+                derived.append(
+                    ((parent["id"], index), parent, {"window_index": index}, text)
+                )
+    else:
+        transform = {"strip_header": True}
+        derived = []
+        for parent in units.values():
+            header, body = strip_header(parent["text"], parent["id"])
+            derived.append(((parent["id"],), parent, {"stripped_header": header}, body))
 
-    derived = []
-    for parent in units.values():
-        header, body = strip_header(parent["text"], parent["id"])
-        derived.append((parent, header, body))
-    records_by_id = {}
-    for parent, header, body in derived:
-        vid = hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
-        # Same stripped body from several parents dedupes like the parent
-        # harvest does; representative is the min parent id.
+    # Same derived text from several parents dedupes like the parent harvest
+    # does (one unit per distinct content hash).
+    records_by_id = {}  # vid -> (sort_key, record)
+    for key, parent, extra, text in derived:
+        vid = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
         prev = records_by_id.get(vid)
-        if prev is None or parent["id"] < prev["parent_id"]:
-            records_by_id[vid] = {
-                "record": "unit",
-                "id": vid,
-                "workload": parent["workload"],
-                "text": body,
-                "parent_id": parent["id"],
-                "stripped_header": header,
-                "file_path": parent["file_path"],
-                "node_type": parent["node_type"],
-                "name": parent["name"],
-                "language": parent["language"],
-                "start_line": parent["start_line"],
-                "end_line": parent["end_line"],
-            }
-    records = sorted(records_by_id.values(), key=lambda r: r["parent_id"])
+        if prev is None or key < prev[0]:
+            records_by_id[vid] = (key, variant_record(parent, vid, text, extra))
+    records = [
+        record
+        for _, record in sorted(records_by_id.values(), key=lambda e: e[0])
+    ]
+
     provenance = {
         "schema": "corpus-jsonl/1",
         "record": "provenance",
         "workload": parent_workload,
-        "transform": {"strip_header": True},
+        "transform": transform,
         "parent": {
             "path": display_path(args.corpus),
             "sha256": file_sha256(args.corpus),
@@ -909,13 +888,8 @@ def cmd_corpus(args):
         ),
         "counts": {"chunk_rows": summary.chunk_rows, "units": summary.units},
     }
-    lines = [json.dumps(provenance, separators=(",", ":"))]
-    lines += [json.dumps(unit, separators=(",", ":")) for unit in records]
     out = args.out.expanduser()
-    out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_name(out.name + ".tmp")
-    tmp.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
-    os.replace(tmp, out)
+    write_corpus_jsonl(args.out, provenance, records)
     print(
         f"corpus: wrote {summary.units} units "
         f"({summary.chunk_rows} chunk rows) -> {out}",
