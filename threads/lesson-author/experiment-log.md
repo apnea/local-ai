@@ -1,4 +1,4 @@
-# lesson-author — tuning log
+# lesson-author — experiment log
 
 The canonical record of this thread: provenance of every run, verdicts, current
 findings. Newest work at the bottom. Run dumps live in `runs/<UTC>-<label>/` with a

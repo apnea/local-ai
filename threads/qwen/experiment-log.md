@@ -1,4 +1,4 @@
-# Qwen4-35B-A3B UD-Q4_K_XL tuning log (Phase B)
+# Qwen4-35B-A3B UD-Q4_K_XL experiment log (Phase B)
 
 Machine: i5-14400F, 64GB DDR4-2133 (49.7 GB available to the engine), GTX 1070 8GB (Pascal, sm_61), driver 580.196.07
 Stack: Docker `ghcr.io/niko1221/strata:latest-cuda12` (Strata 0.2.28, engine 0.1.73 cuda12), compose: `~/src/local-ai/docker-compose.yml`

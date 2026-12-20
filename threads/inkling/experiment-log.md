@@ -1,4 +1,4 @@
-# Inkling-2-Mini SQ-10 tuning log (Phase A extension)
+# Inkling-2-Mini SQ-10 experiment log (Phase A extension)
 
 Machine: i5-14400F, 64GB DDR4-2133 (all 4 DIMMs rated 2133 — no XMP headroom), GTX 1070 8GB, driver 580.196.07
 Stack: Docker `ghcr.io/niko1221/strata:latest-cuda12` (Strata 0.2.28, engine 0.1.73 cuda12), compose: `~/src/local-ai/docker-compose.yml`
@@ -129,4 +129,4 @@ What mattered: **DFlash 2 speculative decoding, forced past the engine's VRAM-fi
 Caveat: the forced-on drafter contradicts the engine's fit heuristic — if a future engine update tightens the veto, re-check that `STRATA_INK_DRAFTER=dflash2` still forces it. Acceptance is temperature-sensitive: these numbers are temperature 0; at higher temperatures acceptance (and the gain) will shrink.
 
 ---
-*Raw outputs in `runs/`. Next: Phase B — Qwen4-35B-A3B (see `../qwen/tuning.md`).*
+*Raw outputs in `runs/`. Next: Phase B — Qwen4-35B-A3B (see `../qwen/experiment-log.md`).*

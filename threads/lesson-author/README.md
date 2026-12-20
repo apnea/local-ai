@@ -41,7 +41,7 @@ reference row: reconsider once a local incumbent clears the speed bar.
 
 ## Status
 
-Current state of findings: **`tuning.md`** (canonical — provenance per run, verdicts,
+Current state of findings: **`experiment-log.md`** (canonical — provenance per run, verdicts,
 open items). This README is the method charter; it only says how to work, not what was
 found.
 
@@ -54,4 +54,4 @@ found.
 - [ ] Quick screens; full matrix on survivors
 
 Run labels: `L1, L2, …` in `runs/`. Conclusions land in
-`tuning.md` (created at first measurement).
+`experiment-log.md` (created at first measurement).

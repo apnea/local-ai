@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unattended quick-screen batch for the lesson-author thread (labels per tuning.md):
+# Unattended quick-screen batch for the lesson-author thread (labels per experiment-log.md):
 #   L4 Qwen3.5-9B (ollama) · L6 Gemma 4 12B (ollama) · L5 Bielik-11B-v3.2 (llama.cpp)
 # Frees the GPU by stopping the Strata incumbent, restores it at the end.
 # Continues past step failures; summary at the end. Not for Strata-based runs.

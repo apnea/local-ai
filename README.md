@@ -17,22 +17,25 @@ follow: *"Six small GPUs with Qwen 4 35B-A3B: the test sheet"* (Weights & Wonder
   `strata-qwen4-mtp-on` (port 8080, MTP draft layer) and `strata-qwen4-mtp-off`
   (port 8081, baseline); run one at a time.
 - `threads/` — one self-contained directory per **experiment thread** (see
-  `GLOSSARY.md`): scripts, fixtures, tuning log, run dumps, conclusions all live
+  `GLOSSARY.md`): scripts, fixtures, experiment log, run dumps, conclusions all live
   together. Generic top-level artifacts are what threads share.
 - `harness/` — shared quality-test harness: same coding task to the local container
   and to an OpenCode agent, both scored against pre-written tests.
   Run: `harness/run-harness.sh <task> [--port 8080] [--label L]`.
 - `surveys/` — cross-thread research notes (candidate surveys, serving research).
 - `models/` — model weights (gitignored).
-- `GLOSSARY.md` — the vocabulary: thread, run label, tuning log, candidate, judge.
+- `GLOSSARY.md` — the vocabulary: thread, run label, experiment log, thread status, candidate, judge.
 
 ### Thread index
 
-| thread | status | question | start here |
-|---|---|---|---|
-| `threads/inkling/` | closed | which engine flags speed up Inkling-2-Mini on this box | `tuning.md` |
-| `threads/qwen/` | closed | best Qwen4-35B-A3B config on this box | `tuning.md` |
-| `threads/lesson-author/` | active | sweet-spot local model for the teaching repo's lesson **Author** role | `README.md` |
+Each thread's `experiment-log.md` is its canonical record and entry point. Update
+status / stopped-at / next in the same commit that changes a thread's log or status.
+
+| thread | status | question | stopped at | next |
+|---|---|---|---|---|
+| `threads/inkling/` | closed | which engine flags speed up Inkling-2-Mini on this box | DFlash2 drafting forced on: chat +65%, code +160% vs baseline; all other knobs neutral | — (container removed; resurrectable via compose) |
+| `threads/qwen/` | closed | best Qwen4-35B-A3B config on this box | MTP drafter on + KV int8: write +17%, prefill −1.5% vs out-of-box | — |
+| `threads/lesson-author/` | active | sweet-spot local model for the teaching repo's lesson **Author** role | quick screens done (L2 incumbent 24/24 conformance; L4/L6 weak spec discipline or Polish; L5 fails the speed bar) | wire the blind judge; incumbent quick-wins (`DRAFT_VOCAB=latin`, `STRATA_ROUTE_TAIL_SKIP`); shortlist review |
 
 ## Managing the containers
 
@@ -126,4 +129,4 @@ Consequences:
 
 The Qwen4-35B-A3B class of MoE models runs on small GPUs by keeping most expert weights
 in system RAM, which makes RAM bandwidth and engine tuning the interesting variables.
-See each thread's `tuning.md` (thread index above) for the measurements and conclusions so far.
+See each thread's `experiment-log.md` (thread index above) for the measurements and conclusions so far.

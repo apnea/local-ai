@@ -13,4 +13,4 @@
   (prompt pre-filled by a debug call), so wall/prompt_n are not representative
 - backstory: first attempt 09:49 failed HTTP 400 during engine warmup; retried clean
 
-Full context: ../../tuning.md
+Full context: ../../experiment-log.md

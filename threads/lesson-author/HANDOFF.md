@@ -9,13 +9,13 @@ Repo: `/home/pete/src/local-ai` (GitHub `apnea/local-ai`, main, clean, all work 
 through `2f2fc19`). A local-LLM experimentation box (GTX 1070 8GB sm_61, 64GB RAM,
 Docker) organized into self-contained experiment threads under `threads/`.
 Read first: `README.md` (thread index + container management), `GLOSSARY.md`
-(experiment thread, run label, tuning log, reference row, incumbent, judge),
+(experiment thread, run label, experiment log, reference row, incumbent, judge),
 `docs/ops-gotchas.md` (GPU/serving gotchas — read before any engine work).
 
 The active thread is `threads/lesson-author/`: finding the sweet-spot
 local model for the **Author role** of the teaching repo's lesson production system
 (`~/src/teaching`: English lesson materials with Polish glosses, CEFR B1,
-spec-driven). Start at `threads/lesson-author/tuning.md` — it is the canonical state: label registry,
+spec-driven). Start at `threads/lesson-author/experiment-log.md` — it is the canonical state: label registry,
 findings, run table with verdicts, open items.
 
 ## Where things stand
@@ -39,7 +39,7 @@ findings, run table with verdicts, open items.
   splits), Bielik GGUFs in `models/bielik-11b-v3.2/`. Candidate models unloaded;
   nomic-embed unloaded.
 
-## Open work (priority order, from tuning.md open items)
+## Open work (priority order, from experiment-log.md open items)
 
 1. Pete's eyeball verdict: L2 design vs `threads/lesson-author/gold/` (same topic; read `threads/lesson-author/gold/README.md`
    for the comparability caveats first).

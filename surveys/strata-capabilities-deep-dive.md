@@ -1,8 +1,8 @@
 # Strata capabilities deep dive — what the engine can still give this box (research note, 2026-12-13)
 
 Machine: i5-14400F, 64GB DDR4-2133 (49.7GB usable), GTX 1070 8GB (Pascal sm_61, 256GB/s, PCIe 3.0), Linux + Docker.
-Stack: Docker `ghcr.io/niko1221/strata:latest-cuda12`, Strata **0.2.28**, engine 0.1.73 (`threads/inkling/tuning.md:4`,
-`threads/qwen/tuning.md:4`). Local Strata docs describe release **v0.2.29** (2026-12-08, engine 0.1.74;
+Stack: Docker `ghcr.io/niko1221/strata:latest-cuda12`, Strata **0.2.28**, engine 0.1.73 (`threads/inkling/experiment-log.md:4`,
+`threads/qwen/experiment-log.md:4`). Local Strata docs describe release **v0.2.29** (2026-12-08, engine 0.1.74;
 `~/src/Strata/docs/data/release.json`), so anything landed in 0.2.29/0.2.30 needs an image update first — 0.2.30
 shipped 2026-12-12 with new Qwen4 engines 0.1.79 (github.com/Niko1221/Strata/releases/tag/v0.2.30).
 Primary sources are the local docs (`~/src/Strata/docs/`, cited path:line); web only for releases and model cards.
@@ -11,8 +11,8 @@ Numbers marked **E** are extrapolations to this box, scaled from the local compa
 
 Already used (do not re-litigate): VRAM-reserve, KV int8, CONTEXT, DFlash2 forced via `STRATA_INK_DRAFTER=dflash2`,
 DRAFT_VOCAB=en (Inkling), MTP `--spec 3` + `STRATA_MTP_KEEP=1` (Qwen4), pinned-expert-arena, exchange-rotate,
-dense-F32, TUNE/RETUNE — final stacks and verdicts in `threads/inkling/tuning.md:116-129` (chat 15.5 / code 24.7
-tok/s) and `threads/qwen/tuning.md:88-99` (write 37.7 tok/s, prefill 525 tok/s).
+dense-F32, TUNE/RETUNE — final stacks and verdicts in `threads/inkling/experiment-log.md:116-129` (chat 15.5 / code 24.7
+tok/s) and `threads/qwen/experiment-log.md:88-99` (write 37.7 tok/s, prefill 525 tok/s).
 
 Engine defaults already on for sm_61 (no action needed): wide dequantization, expert mode 8, the interleaved-matvec
 `kIlRows_61` table (`OLDER_GPUS.md:249-254`), the prefill CPU share for chunks under 3,072 tokens on one CUDA GPU
@@ -80,7 +80,7 @@ Inkling. If it ports, the lesson-author's 10-32K prefills (currently 525 tok/s) 
   (`QWEN4_35B.md:429-431`). Free to try on our UD stack.
 - In-file blk.40 drafter: the published files carry the MTP block (`blk.40`, Q4_K, 0.49 GB) and Control packs it
   with `qwen4_mtp_rt.py --gguf <file> --out mtp-rt-blk40 --experts native` at **545-576 MiB VRAM**
-  (`QWEN4_35B.md:379-381`), vs the 962 MiB our prepared sidecar took (`threads/qwen/tuning.md:58`). ~400 MiB back
+  (`QWEN4_35B.md:379-381`), vs the 962 MiB our prepared sidecar took (`threads/qwen/experiment-log.md:58`). ~400 MiB back
   on an 8 GB card is real expert-cache room. The recipe is written for the GSQ files; running it against the UD
   shard's blk.40 is **unverified**.
 - `--spec` depth: Control default `--spec 3` measured best of 2/3/4 on one R9700 (`QWEN4_35B.md:402-405`); our
@@ -93,14 +93,14 @@ Inkling. If it ports, the lesson-author's 10-32K prefills (currently 525 tok/s) 
 
 - **KV FP8**: `--kv auto` picks **FP8 on every CUDA card** (KL 0.005 vs FP16, half the bytes; "at most 1-3%
   slower on cards without native FP8") (`INKLING_KV.md:8`). Our tuning only measured fp16 vs int8 (both neutral,
-  `threads/inkling/tuning.md:52-60`) and pins `KV=fp16`; FP8 frees ~250 MiB at 32K — room the drafter veto
-  (`threads/inkling/tuning.md:74`) competes for.
+  `threads/inkling/experiment-log.md:52-60`) and pins `KV=fp16`; FP8 frees ~250 MiB at 32K — room the drafter veto
+  (`threads/inkling/experiment-log.md:74`) competes for.
 - **turbo-max / cold=1 tail skip**: on 8 GB cards plain decode +18-21% (RTX 5060 8GB), +9% (3070 8GB) at KL
   ~1.3e-2-2.6e-2 (`INKLING_TURBO.md:33,36-37`); the advanced `cold=1` variant (skip only off-card experts) gave
   **+4-6% on 8 and 12 GB cards at KL 2e-3-4e-3** (`INKLING_TURBO.md:59-61`) — a much better quality/price point.
   Gains were measured **plain decode**; interaction with our forced DFlash2 is unmeasured.
 - **Cold-expert lane probe**: the engine times CPU-lane vs copy-in lane per start (0.2.26 rule: three rounds,
-  median, CPU kept when < 0.95× copy-in; `INKLING_KV.md:83-97`). Our tuning logs never recorded which lane won.
+  median, CPU kept when < 0.95× copy-in; `INKLING_KV.md:83-97`). Our experiment logs never recorded which lane won.
   On DDR4-2133 + 16 threads, `STRATA_INK_THREADS` and the lane choice are the difference between the 0.2.26
   reporter's 16 vs 18.3 tok/s on a quota-limited 3070 box (`INKLING_KV.md:91-96`). **Measure locally:** read the
   lane lines in the engine log; A/B `STRATA_INK_EXACT=0/1`.
@@ -266,7 +266,7 @@ Two tiers, with different cost:
 
 ## D. Extra mileage on the two owned models
 
-**Inkling-2-Mini SQ-10** (final stack: DFlash2 forced, fp16 KV, 32K — `threads/inkling/tuning.md:118`):
+**Inkling-2-Mini SQ-10** (final stack: DFlash2 forced, fp16 KV, 32K — `threads/inkling/experiment-log.md:118`):
 
 | Lever | Evidence | Expected |
 |---|---|---|
@@ -277,7 +277,7 @@ Two tiers, with different cost:
 | effort ≥ medium for Author calls; budget caps | `MODELS.md:375-406` | quality dial never measured on this workload |
 | lane probe / `STRATA_INK_THREADS` audit | `INKLING_KV.md:83-97` | confirm CPU vs copy-in lane on our RAM/PCIe |
 
-**Qwen4-35B-A3B UD-Q4_K_XL** (final stack: MTP `--spec 3`, KV int8, vram-reserve 256 — `threads/qwen/tuning.md:90`):
+**Qwen4-35B-A3B UD-Q4_K_XL** (final stack: MTP `--spec 3`, KV int8, vram-reserve 256 — `threads/qwen/experiment-log.md:90`):
 
 | Lever | Evidence | Expected |
 |---|---|---|
@@ -285,9 +285,9 @@ Two tiers, with different cost:
 | `STRATA_ROUTE_TAIL_SKIP=7` | `DETAILS.md:1258-1271` (×1.24-1.29, KL ~1.3e-2) | fastest lane; quality-gated |
 | Loop adapter (MTP off, serial) | `DOCKER.md:150`, `SETTINGS.md:882,897`, `qwen4_family.py:203-207` | quality lane; ~½ decode **E**; availability on 0.2.28 unverified |
 | `STRATA_SPEC_COST=1` | `QWEN4_35B.md:429-431` (+2-5%, text identical; not written into UD configs) | free small win |
-| blk.40 in-file drafter (576 MiB) | `QWEN4_35B.md:379-381` vs our 962 MiB (`threads/qwen/tuning.md:58`) | ~400 MiB VRAM for experts; recipe unverified on UD |
+| blk.40 in-file drafter (576 MiB) | `QWEN4_35B.md:379-381` vs our 962 MiB (`threads/qwen/experiment-log.md:58`) | ~400 MiB VRAM for experts; recipe unverified on UD |
 | KV fp8/k8v4/q4_0 | `QWEN4_35B.md:85-89` (KL table) | 70-230 MiB VRAM; decode ~flat |
-| prefill chunk 1024/2048 (down, not up) | hybrid chunk table `QWEN36.md:100-113` (3060: chunk 4096 read +5% prompt, **decode −13%**) | our Q3 only tested 8192 up (`threads/qwen/tuning.md:78-86`) |
+| prefill chunk 1024/2048 (down, not up) | hybrid chunk table `QWEN36.md:100-113` (3060: chunk 4096 read +5% prompt, **decode −13%**) | our Q3 only tested 8192 up (`threads/qwen/experiment-log.md:78-86`) |
 | `.strata` Balanced v3 or GSQ-RCO-IQ3_S | section B2/B3 | candidate replacement, not just a knob |
 | `--parallel 2` for side calls | hybrid evidence: aggregate ~neutral with MTP (0.99-1.15×, `QWEN36.md:206-218`) but "a second user starts at once" | latency, not throughput |
 | `expert_profile_save` | `DETAILS.md:444-449` | persistent hit-rate for lesson routing |
@@ -326,4 +326,4 @@ Two tiers, with different cost:
   bilingual EN/PL materials generation; the pairwise blind harness is the only arbiter
   (`threads/lesson-author/survey.md:143-156`).
 - Does the sm_75 DFlash2 gate have a Flash-Next exception on Pascal (Inkling's DFlash2 demonstrably runs on
-  sm_61 — `threads/inkling/tuning.md:72-84`), or is the qwen3.8 DFlash2 pack likewise Turing-only?
+  sm_61 — `threads/inkling/experiment-log.md:72-84`), or is the qwen3.8 DFlash2 pack likewise Turing-only?
