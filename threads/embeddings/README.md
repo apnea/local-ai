@@ -1,0 +1,12 @@
+# embeddings thread
+
+Sweet-spot local embedding model / chunking / vector dimension for the codebase
+indexer and GraphRAG-style consumers on this box. Canonical record and entry
+point: `experiment-log.md`. Spec: GitHub issue #2.
+
+- `measure-embeddings.py` — the measure script (`corpus` / `score` / `time` /
+  `report` subcommands). Runs that load models are gated: GO-gate tickets only.
+- `fixtures/` — bundled fixture corpus + fixture golden set for the `score` seam
+  (stub embedder; deterministic, no ollama / VRAM / network).
+- `tests/` — external CLI-seam tests: `python3 -m unittest discover -s threads/embeddings/tests`
+- `runs/` — raw run dumps, one directory per run (`<UTC>-<label>/` + `SETUP.md`).
