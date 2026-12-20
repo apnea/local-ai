@@ -4,6 +4,9 @@ Machine: i5-14400F, 64GB DDR4-2133, GTX 1070 8GB (Pascal sm_61). Current state: 
 container, only model `nomic-embed-text` (274MB, 768-dim), used for RAG-style semantic search.
 Researched by a background agent from current web sources (Dec 2026); sources inline. No local
 benchmarks run yet — throughput numbers marked **E** are estimates from cited external tests.
+Re-examined 2026-12-20 against the two quarantined feedback notes
+([gemini](feedback/embedding-serving-gemini.md), [openai](feedback/embedding-serving-openai.md)) —
+see [§5](#5-re-examination-2026-12-20); the benchmark methodology now lives in those companions.
 
 ## 1. Stack comparison (Pascal sm_61 context)
 
@@ -12,7 +15,7 @@ benchmarks run yet — throughput numbers marked **E** are estimates from cited 
 | **llama.cpp llama-server** | **Yes** — full CUDA path, community-verified on sm_61 ([nocthoughts sm_61 guide](https://nocthoughts.com/2026/12/03/pascal-sm61-cuda-optimizations-for-llama-cpp.html)). Caveat: stay on CUDA ≤12.9 (CUDA 13.0 dropped pre-Turing; [mrlatte](https://www.mrlatte.net/en/research/2026/08/23/gpu-support-window-vs-asset-life)) | Good, GGUF-quantized ([bigiron CPU test](https://www.bigiron.cc/guides/serving-embedding-models-ollama-does-not-have-llama-cpp-and-tei)) | Token-level continuous batching (`-b`/`-ub`, `-np` slots) ([multigrid guide](https://multigrid.ai/learn/llamacpp-embeddings-serving)) | Yes (`/v1/embeddings`) | Low (official `ghcr.io/ggml-org/llama.cpp:server-cuda`) | Tiny |
 | **TEI (HF)** | **No GPU** — rejects CC <7.5, explicitly GTX 1000 series ([HF docs](https://huggingface.co/docs/text-embeddings-inference/en/supported_models)) | Best-in-class CPU (e5-large ~285 texts/s homelab test) | Best dynamic token batching, CPU-only relevance here | Yes | Low | Small |
 | **infinity** | Likely yes, fp16 only (bf16 needs Ampere+) ([v3 docs](https://michaelfeil.eu/infinity/main/v3)); needs PyTorch CUDA ≤12.6 wheels for Pascal ([mrlatte](https://www.mrlatte.net/en/research/2026/08/23/gpu-support-window-vs-asset-life)) — **inference unverified on 1070** | OK (torch/CT2/ONNX backends) | Dynamic batching | Yes | Medium | GB-scale |
-| **FastEmbed / ONNX** | Library, not server; CPU | Fast for small models (~100s docs/s MiniLM-class on 8 cores; results vary — [cemsina](https://github.com/cemsina/fasttextembed), [Crio](https://resources.criodo.com/tested/fastembed-benchmark)) | Client-side only | No | N/A | Tiny |
+| **FastEmbed / ONNX** | Library, not server; CPU | Fast for small models (~100s docs/s MiniLM-class on 8 cores; results vary — [cemsina](https://github.com/cemsina/fasttextembed), [Crio](https://resources.criodo.com/tested/fastembed-benchmark)); 2026-12-20 re-check: footprint/cold-start win only, throughput loses to sentence-transformers in that same Crio test — skip for this box (§5) | Client-side only | No | N/A | Tiny |
 | **vLLM** | **No** — hard floor CC 7.5 ([vLLM #963](https://github.com/vllm-project/vllm/issues/963)) | n/a | — | Yes | High | High |
 | **Ollama (current)** | Yes (CC 5.0+ documented; [localaimaster matrix](https://localaimaster.com/blog/gpu-support-matrix-cuda-rocm)) | OK (llama.cpp underneath) | Sequential per-model queue ([see §2](https://computingforgeeks.com/ollama-vs-vllm-vs-llama-cpp)) | Partial (`/v1/embeddings` proxy; native `/api/embed` batch) | Lowest | Medium |
 
@@ -60,4 +63,57 @@ swap; `/v1/embeddings` is OpenAI-compatible so most clients need only a base-URL
 580-driver legacy branch and a CUDA ≤12.9-based image. If the GPU must stay free for the LLM, TEI (CPU
 build) is the best pure-CPU alternative.
 
-Follow-up: investigate claims by https://resources.criodo.com/tested/fastembed-benchmark for cpu only embedding to save GPU RAM
+Follow-up (2026-12-20): the FastEmbed CPU-only claim was investigated — resolved, see §5.
+
+## 5. Re-examination (2026-12-20)
+
+Both feedback notes reviewed against this note. Net effect: the serving recommendation (§4) stands
+with wider consensus; the open question widens from "which server + model" to "model × chunking ×
+retrieval × server per workload" ([openai](feedback/embedding-serving-openai.md) §1, §5); two claims
+above are corrected or reframed.
+
+**Resolved — FastEmbed follow-up (was §4 tail; [gemini](feedback/embedding-serving-gemini.md) §1):**
+the Crio benchmark checks out as footprint/cold-start only (~63MB vs 3.14GB install, 0.47s vs 3.74s
+cold start); on throughput sentence-transformers beat FastEmbed in the same test, so ONNX CPU is not
+universally faster. Architectural killer: FastEmbed is an in-process library — with two consumers
+(codebase indexer + GraphRAG) it means duplicate weights in RAM and per-process batching. **Skip
+FastEmbed**; TEI (CPU build) remains the pure-CPU alternative.
+
+**Confirmed by both notes:** llama.cpp `llama-server` (CUDA ≤12.9 image) as primary server;
+Qwen3-Embedding-0.6B Q8 GGUF as primary model; nomic-embed-text kept as the measured baseline.
+
+**Corrected / reframed:**
+- **Ollama (§2, §4):** the queueing evidence stands, but per the openai note (§7.1) the engine is a
+  baseline to measure, not an assumed bottleneck — the cited 6x/2x gaps are hypotheses until serving
+  metrics (§6.3 of the openai note) exist on this box. Benchmark Ollama's native `/api/embed` batched
+  and single-request paths before migrating.
+- **MTEB column (§3):** numbers come from different blog suites; treat cross-row ordering as
+  approximate (openai §4 warning: never compare across unrelated benchmark suites as one leaderboard).
+- **EmbeddingGemma-300m (§3, §4):** 2048-token ctx is tight for large source files (gemini §2);
+  snowflake-arctic-m-v2.0 keeps 8k ctx at the same 768 dims and is the safer 768-dim fallback.
+
+**Added by feedback (extends §3):** papr-embed-code-1-0.6b (code specialist fine-tuned from
+Qwen3-0.6B; ONNX int8 ~1.12GB, CPU path when the GPU is busy — but its published CoIR score is
+in-domain: training included the CoIR train splits, so it is not a clean zero-shot comparison) and
+jina-code-embeddings-0.5b (CC-BY-NC-4.0 — resolve licence terms before any use). Deployment caveats:
+model-specific pooling/normalisation (e.g. last-token + L2 for Papr) must be validated against each
+model's reference implementation before building a large index; index metadata must record model
+revision, dims, template and chunker version, and any change is a re-indexing event.
+
+**One model or two — apparent conflict, actually compatible:** gemini §2 says start with one unified
+encoder (Option A), split containers only if evals show a win; openai §8's two-encoder architecture
+(GPU generalist + CPU code specialist) is explicitly "a target to test". Sequence: benchmark Papr vs
+Qwen3 on a fixed code query set first (openai Q2); adopt the split only on a measured win.
+
+**Open discrepancy to resolve before benchmarking:** gemini assumes the 1070 is **dedicated solely to
+embeddings**; openai §2 inherits this note's shared-GPU premise ("may also be needed by the local
+generative model") and adds contention tests. This changes deployment shape (two pinned containers
+vs contention discipline) and whether the TEI-CPU fallback matters at all. Confirm the intended GPU
+allocation first — the two notes cannot both be assumed.
+
+**Methodology is owned by the companions:** gemini §3–4 is the fast deterministic screen (30-item
+golden set → throughput/VRAM at concurrency 16–32 → Hit@K / MRR / cosine separation → Pareto
+frontier; skip agentic harnesses); openai §6 + §9 is the full repeatable benchmark (labelled sets
+per workload, Recall@10 / MRR@10 / nDCG@10, held-out subset, chunking and MRL-dimension tuning,
+contention tests, 8-step sequence). This note's §4 recommendation is therefore explicitly a
+hypothesis for that plan, not a conclusion.
