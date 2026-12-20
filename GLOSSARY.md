@@ -16,6 +16,17 @@ closed when the experiment log records its conclusion. Cross-thread material bel
 `surveys/`, not in any thread.
 _Avoid_: project, phase (Phase A/B was the pre-glossary name for the first two threads)
 
+**Experiment**:
+One measured attempt within a thread: a config or method change, its runs, and its
+verdict in the experiment log. A thread contains many experiments; threads have
+status, experiments have verdicts.
+_Avoid_: trial, phase
+
+**Run**:
+One execution of a measure script; raw dumps to the thread's `runs/`. A full matrix
+is three runs of one experiment's config. The run label names the config, not the run.
+_Avoid_: execution
+
 **Run label**:
 The short per-thread prefix+number naming a config variant in run dumps and results
 (R = Inkling thread, Q = Qwen thread; new threads get a fresh letter). Claimed in the
@@ -74,13 +85,12 @@ The research step that produces the **candidate** list: online sources plus loca
 docs, constrained to what this box can serve.
 _Avoid_: research note (that's the artifact a survey writes)
 
-**Reference row**:
-A model measured for comparison but not adoptable here (e.g. the cloud model that
-currently does the job locally-impossible); it sets the quality bar, never wins.
-A thread trying to replace a stack that currently does a job must run that stack
-as a reference row — no replacing without measuring what's being replaced.
-_Avoid_: baseline (reserved for a thread's own starting config), incumbent (a thread
-need not have one; say "the current stack" or "the stack to beat" in prose)
+**Baseline**:
+A model or stack measured for comparison but not a candidate; it sets the quality bar,
+never wins. A thread trying to replace a stack that currently does a job must run that
+stack as a baseline — no replacing without measuring what's being replaced.
+_Avoid_: reference row, incumbent (old names); also avoid "baseline" for the thread's
+own starting config — say "starting config" or "out-of-box"
 
 **Judge**:
 The model or human scoring output quality when checklists can't; blind where feasible.
