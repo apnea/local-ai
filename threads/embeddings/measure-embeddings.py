@@ -439,14 +439,78 @@ def load_golden(path):
     return items, ratified
 
 
-def check_golden_ids(corpus, golden, golden_path):
+def map_golden_refs(corpus, golden, golden_path):
+    """Resolve golden ids against the corpus, expanding across derived
+    corpora (ticket 08).
+
+    Golden ids reference parent units; a derived corpus (units carrying
+    parent_id — window or header-strip arms) doesn't contain parent ids. A
+    ref that misses the corpus resolves to the units derived from that
+    parent, in golden parent order and window_index ascending within a
+    parent. Grades: derived units inherit their parent's golden-order grade
+    (tied — a parent's windows are equally relevant), direct refs keep the
+    positional grade, so parent-corpus scoring is unchanged. Returns
+    (items with relevant/hard_negatives expanded and relevant_grades
+    attached, mapping summary or None when nothing expanded). Mixed
+    parent+derived files are accepted: resolution is per id, so a derived
+    text corpus can be scored alongside its unchanged parent code corpus.
+    An id that resolves neither directly nor via parent_id fails loudly."""
+    derived_by_parent = {}
+    for unit in corpus.values():
+        pid = unit.get("parent_id")
+        if pid is not None:
+            derived_by_parent.setdefault(pid, []).append(unit)
+
+    def expand(item_id, ref):
+        """(ids, expanded?) for one golden ref."""
+        if ref in corpus:
+            return [ref], False
+        children = derived_by_parent.get(ref)
+        if not children:
+            raise SystemExit(
+                f"{golden_path}: golden item {item_id} references "
+                f"unknown corpus id {ref!r}"
+            )
+        return (
+            [u["id"] for u in sorted(
+                children, key=lambda u: (u.get("window_index", 0), u["id"])
+            )],
+            True,
+        )
+
+    items = []
+    refs_expanded = 0
+    items_mapped = 0
     for item in golden:
-        for ref in item["relevant"] + item.get("hard_negatives", []):
-            if ref not in corpus:
-                raise SystemExit(
-                    f"{golden_path}: golden item {item['id']} references "
-                    f"unknown corpus id {ref!r}"
-                )
+        relevant = item["relevant"]
+        grades = {}
+        new_relevant = []
+        item_expanded = False
+        for i, ref in enumerate(relevant):
+            ids, expanded = expand(item["id"], ref)
+            refs_expanded += expanded
+            item_expanded |= expanded
+            new_relevant.extend(ids)
+            grades.update({cid: len(relevant) - i for cid in ids})
+        new_item = dict(item, relevant=new_relevant, relevant_grades=grades)
+        if item.get("hard_negatives"):
+            new_negatives = []
+            for ref in item["hard_negatives"]:
+                ids, expanded = expand(item["id"], ref)
+                refs_expanded += expanded
+                item_expanded |= expanded
+                new_negatives.extend(ids)
+            new_item["hard_negatives"] = new_negatives
+        items_mapped += item_expanded
+        items.append(new_item)
+    summary = None
+    if refs_expanded:
+        summary = {
+            "rule": "containment via parent_id",
+            "items_mapped": items_mapped,
+            "refs_expanded": refs_expanded,
+        }
+    return items, summary
 
 
 def rank_workload(query_vec, corpus_ids, corpus_vecs):
@@ -457,14 +521,15 @@ def rank_workload(query_vec, corpus_ids, corpus_vecs):
     return scored
 
 
-def item_metrics(ranked, relevant):
+def item_metrics(ranked, relevant, grades=None):
     ranks = {cid: pos for pos, (_, cid) in enumerate(ranked, start=1)}
     first = min((ranks[cid] for cid in relevant if cid in ranks), default=None)
     metrics = {}
     for k in RANK_CUTOFFS:
         metrics[f"hit@{k}"] = 1.0 if first is not None and first <= k else 0.0
     metrics["mrr"] = 1.0 / first if first is not None else 0.0
-    grades = {cid: len(relevant) - i for i, cid in enumerate(relevant)}
+    if grades is None:
+        grades = {cid: len(relevant) - i for i, cid in enumerate(relevant)}
     dcg = sum(
         grades[cid] / math.log2(pos + 1)
         for pos, (_, cid) in enumerate(ranked[:NDCG_K], start=1)
@@ -526,7 +591,9 @@ def score_all(corpus, golden, embedder):
     for item, qvec in zip(golden, query_vecs):
         wl = item["workload"]
         ranked = rank_workload(qvec, corpus_ids[wl], corpus_vecs)
-        metrics, ranks = item_metrics(ranked, item["relevant"])
+        metrics, ranks = item_metrics(
+            ranked, item["relevant"], grades=item.get("relevant_grades")
+        )
         if wl == "entity" and item.get("hard_negatives"):
             pos = [cosine(qvec, corpus_vecs[cid]) for cid in item["relevant"]]
             neg = [cosine(qvec, corpus_vecs[cid]) for cid in item["hard_negatives"]]
@@ -553,7 +620,7 @@ def cmd_score(args):
     corpus_paths = args.corpus or [THREAD_DIR / "fixtures" / "corpus-fixture.json"]
     corpus = load_corpora(corpus_paths)
     golden, ratified = load_golden(args.golden)
-    check_golden_ids(corpus, golden, args.golden)
+    golden, mapping = map_golden_refs(corpus, golden, args.golden)
     embedder = make_embedder(
         args.embedder, candidate=args.candidate, truncate=args.truncate_dims
     )
@@ -572,6 +639,8 @@ def cmd_score(args):
         },
         "metrics": metrics,
     }
+    if mapping:
+        record["golden_mapping"] = mapping
     line = json.dumps(record, indent=2)
     print(line)
     if args.out:

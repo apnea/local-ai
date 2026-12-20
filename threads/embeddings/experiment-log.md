@@ -177,18 +177,29 @@ subset. No blended block — per-workload is the decision surface (story 7).
   will score parent-like — do not read it as evidence about chunk size.
   Sweep arms bound units at ≤1024 words (≈1.3–1.9k BPE tokens, word- vs
   char-based estimates) — under 2k-ctx on both, so the caveat shrinks for
-  those arms. Still open before the ticket-08 gate: golden relevance mapped
-  onto derived units (containment rule proposed), the top-2 configs per
-  workload for scoring (text: E2/E0; code: E3/E4), and the operator's eye on
-  the token proxy (spec says "tokens", arms count words — fine for a
-  relative sweep, but the gate should bless it).
+  those arms. Golden relevance mapping (pre-gate, done 2026-12-21):
+  scorer-side containment — a golden id missing from the corpus resolves
+  through the derived units' `parent_id` (golden parent order,
+  window_index ascending within a parent); derived units inherit their
+  parent's grade (tied nDCG grades — a parent's windows are equally
+  relevant; direct refs keep positional grades, so parent-corpus records
+  are unchanged); `hard_negatives` expand the same way; `held_out` travels
+  with the item; the results record gains a `golden_mapping` block (rule,
+  items_mapped, refs_expanded) only when expansion happened; the ratified
+  golden file itself is never rewritten. Unresolvable ids still fail
+  loudly. Tests: `test_score.py` `ScoreVariantMapping` (6, worked example
+  with hash-order-independent tied-vs-positional nDCG discrimination).
+  Ticket-08 scoring picks (from the bake-off): text arms on E2/E0, code
+  arms on E3/E4.
 
 ## Open items
 
 - Chunk-sweep design (ticket 08): DECIDED 2026-12-20 (client-side, see the
-  Results entry) — remaining pre-gate work: golden relevance mapping onto
-  derived units; top-2 configs already indicated by the bake-off; operator
-  blessing of the words-as-token proxy at the gate.
+  Results entry) — pre-gate work done 2026-12-21: golden relevance mapping
+  (scorer-side containment via parent_id, tied grades; `score` on variant
+  corpora works, results record discloses the expansion, golden file stays
+  frozen — 6 new tests). Remaining: operator blessing of the words-as-token
+  proxy at the gate; GO for the model-loading runs.
 - 2k-ctx truncation caveat (above) — sweep arms bound units at ≤1024 words
   (≈1.3–1.9k BPE tokens, word- vs char-based estimates), under 2k on both;
   the caveat still applies to parent-chunk scoring (tickets 06/07 records).

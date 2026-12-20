@@ -150,7 +150,9 @@ def main(argv=None):
     corpus_paths = args.corpus or list(DEFAULT_CORPORA)
     golden, ratified = measure.load_golden(args.golden)
     corpus = measure.load_corpora(corpus_paths)
-    measure.check_golden_ids(corpus, golden, args.golden)
+    # Validate id resolvability (loud), incl. derived corpora (ticket 08);
+    # the sheet still renders the golden file's own parent ids.
+    measure.map_golden_refs(corpus, golden, args.golden)
 
     sheet = render(golden, ratified, corpus, args.golden.resolve(), corpus_paths)
     args.out.parent.mkdir(parents=True, exist_ok=True)
