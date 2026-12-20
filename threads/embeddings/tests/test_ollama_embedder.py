@@ -126,7 +126,7 @@ class QueryInstruction(unittest.TestCase):
 
     def test_query_batch_is_prefixed(self):
         embedder = make_embedder(
-            [load_fixture("embeddings-8d-1.json")],
+            [load_fixture("embeddings-8d-single.json")],
             name="E2",
             model="qwen3-embedding:0.6b",
             dims=8,
@@ -138,7 +138,7 @@ class QueryInstruction(unittest.TestCase):
 
     def test_document_batch_is_never_prefixed(self):
         embedder = make_embedder(
-            [load_fixture("embeddings-8d-1.json")],
+            [load_fixture("embeddings-8d-single.json")],
             query_prefix=self.PREFIX,
         )
         embedder.embed(["plain chunk"], query=False)
@@ -147,7 +147,7 @@ class QueryInstruction(unittest.TestCase):
 
     def test_without_prefix_config_even_queries_stay_raw(self):
         # The E1 arm: same model, no prefix — the prefix-discipline A/B.
-        embedder = make_embedder([load_fixture("embeddings-8d-1.json")])
+        embedder = make_embedder([load_fixture("embeddings-8d-single.json")])
         embedder.embed(["needle in haystack"], query=True)
         _, payload = embedder._transport.calls[0]
         self.assertEqual(payload["input"], ["needle in haystack"])
@@ -174,7 +174,7 @@ class MrlTruncation(unittest.TestCase):
         self.assertEqual(embedder.params["truncate"], 4)
 
     def test_truncation_past_served_dims_fails_loudly(self):
-        embedder = make_embedder([load_fixture("embeddings-8d-1.json")], truncate=9)
+        embedder = make_embedder([load_fixture("embeddings-8d-single.json")], truncate=9)
         with self.assertRaises(SystemExit) as caught:
             embedder.embed(["a"])
         self.assertIn("9", str(caught.exception))
@@ -241,7 +241,19 @@ class LoudFailures(unittest.TestCase):
         embedder = make_embedder([zeroed])
         with self.assertRaises(SystemExit) as caught:
             embedder.embed(["a"])
-        self.assertIn("zero vector", str(caught.exception))
+        self.assertIn("zero or non-finite", str(caught.exception))
+
+    def test_non_finite_vector_fails_loudly(self):
+        # NaN passes a zero-norm guard (nan is truthy) and would shift every
+        # cosine silently — the guard must catch it too.
+        fixture = load_fixture("embeddings-8d-single.json")
+        naned = dict(fixture, data=[
+            dict(fixture["data"][0], embedding=[float("nan")] * 8)
+        ])
+        embedder = make_embedder([naned])
+        with self.assertRaises(SystemExit) as caught:
+            embedder.embed(["a"])
+        self.assertIn("zero or non-finite", str(caught.exception))
 
     def test_non_dict_response_fails_loudly(self):
         embedder = make_embedder([["unexpected"]])
@@ -273,12 +285,12 @@ class Registry(unittest.TestCase):
         self.assertEqual(set(measure.OLLAMA_CANDIDATES), set(expected))
         for label, (model, dims) in expected.items():
             entry = measure.OLLAMA_CANDIDATES[label]
-            self.assertEqual(entry["model"], model, label)
-            self.assertEqual(entry["dims"], dims, label)
+            self.assertEqual(entry.model, model, label)
+            self.assertEqual(entry.dims, dims, label)
 
     def test_only_the_qwen3_prefixed_arm_carries_an_instruction(self):
         for label, entry in measure.OLLAMA_CANDIDATES.items():
-            prefixed = "query_prefix" in entry
+            prefixed = entry.query_prefix is not None
             self.assertEqual(prefixed, label == "E2", label)
 
 
@@ -350,7 +362,7 @@ class CliFlags(unittest.TestCase):
 class ScoreThroughOllamaClient(unittest.TestCase):
     """Integration: score_all over the bundled fixtures with the real client,
     transport replaying deterministic per-text vectors (recorded shape).
-    Each query's vector is its gold unit's vector, so every gold must rank
+    Each query's vector is its first golden unit's vector, so every golden item must rank
     first: hit@3 = MRR = nDCG = 1.0 per workload."""
 
     @classmethod
@@ -374,7 +386,7 @@ class ScoreThroughOllamaClient(unittest.TestCase):
             cls.calls.append(payload)
             texts = payload["input"]
             if len(cls.calls) == 2:  # second call: the queries
-                prefix = measure.OLLAMA_CANDIDATES["E2"]["query_prefix"]
+                prefix = measure.OLLAMA_CANDIDATES["E2"].query_prefix
                 texts = [t[len(prefix):] for t in texts]
                 vectors = [vector_of(gold_text_of_query[t]) for t in texts]
             else:
@@ -393,7 +405,7 @@ class ScoreThroughOllamaClient(unittest.TestCase):
             name="E2-fixture",
             model="qwen3-embedding:0.6b",
             dims=8,  # fixture vectors; the real candidate expects 1024
-            query_prefix=measure.OLLAMA_CANDIDATES["E2"]["query_prefix"],
+            query_prefix=measure.OLLAMA_CANDIDATES["E2"].query_prefix,
             transport=transport,
         )
         corpus = measure.load_corpora([THREAD / "fixtures" / "corpus-fixture.json"])
@@ -404,13 +416,13 @@ class ScoreThroughOllamaClient(unittest.TestCase):
         self.assertEqual(len(self.calls), 2)
 
     def test_documents_raw_queries_prefixed(self):
-        prefix = measure.OLLAMA_CANDIDATES["E2"]["query_prefix"]
+        prefix = measure.OLLAMA_CANDIDATES["E2"].query_prefix
         corpus_input = self.calls[0]["input"]
         query_input = self.calls[1]["input"]
         self.assertTrue(all(not t.startswith(prefix) for t in corpus_input))
         self.assertTrue(all(t.startswith(prefix) for t in query_input))
 
-    def test_every_gold_ranks_first_on_client_vectors(self):
+    def test_every_golden_item_ranks_first_on_client_vectors(self):
         for workload, block in self.metrics["per_workload"].items():
             self.assertEqual(block["hit@3"], 1.0, workload)
             self.assertEqual(block["mrr"], 1.0, workload)
@@ -418,12 +430,12 @@ class ScoreThroughOllamaClient(unittest.TestCase):
 
 
 class RealTransportErrorMapping(unittest.TestCase):
-    """http_post_json maps HTTP/connection failures to loud SystemExits.
-    urlopen is patched — no socket is ever opened."""
+    """http_post_json maps HTTP/connection/read/parse failures to loud
+    SystemExits. urlopen is patched — no socket is ever opened."""
 
-    def _run(self, exception):
+    def _run(self, patched):
         saved = measure.urlopen
-        measure.urlopen = lambda request, timeout: self._raise(exception)
+        measure.urlopen = lambda request, timeout: patched()
         try:
             with self.assertRaises(SystemExit) as caught:
                 measure.http_post_json("http://127.0.0.1:11434/v1/embeddings",
@@ -439,14 +451,36 @@ class RealTransportErrorMapping(unittest.TestCase):
     def test_http_error_includes_status_and_body_excerpt(self):
         error = HTTPError("http://x", 404, "Not Found", None,
                           io.BytesIO(b'{"error": "model not found"}'))
-        message = self._run(error)
+        message = self._run(lambda: self._raise(error))
         self.assertIn("404", message)
         self.assertIn("model not found", message)
 
     def test_connection_error_includes_the_reason(self):
-        message = self._run(URLError(TimeoutError("timed out")))
+        message = self._run(lambda: self._raise(URLError(TimeoutError("timed out"))))
         self.assertIn("cannot reach", message)
         self.assertIn("timed out", message)
+
+    def test_read_side_timeout_is_loud_too(self):
+        # urlopen succeeds but the read times out: OSError propagates raw,
+        # outside URLError's wrapping — still must not become a traceback.
+        message = self._run(lambda: self._raise(TimeoutError("read timed out")))
+        self.assertIn("failed", message)
+        self.assertIn("read timed out", message)
+
+    def test_non_json_body_is_loud(self):
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self):
+                return b"<html>not json</html>"
+
+        message = self._run(FakeResponse)
+        self.assertIn("not parseable as JSON", message)
+        self.assertIn("/v1/embeddings", message)
 
 
 if __name__ == "__main__":

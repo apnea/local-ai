@@ -105,18 +105,22 @@ class StubEmbedder:
                 idx = self._vocab.get(tok)
                 if idx is not None:
                     vec[idx] += 1.0
-            norm = math.sqrt(sum(v * v for v in vec))
+            norm = l2_norm(vec)
             if norm:
                 vec = [v / norm for v in vec]
             vectors.append(vec)
         return vectors
 
 
+def l2_norm(vector):
+    return math.sqrt(sum(v * v for v in vector))
+
+
 def cosine(a, b):
     dot = sum(x * y for x, y in zip(a, b))
     if not dot:
         return 0.0
-    return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
+    return dot / (l2_norm(a) * l2_norm(b))
 
 
 # Ollama's OpenAI-compatible endpoint, plus the per-candidate configs behind
@@ -124,33 +128,40 @@ def cosine(a, b):
 # vector width the tag is expected to serve: the embedder validates measured
 # widths against it loudly, so a mistagged variant (the outstanding arctic
 # card check) fails on first embed instead of silently shifting every metric.
+# E0 is the baseline (the stack being replaced, measured per the reference
+# rule) and lives here only because it rides the same client.
 OLLAMA_BASE_URL = "http://127.0.0.1:11434/v1"
 EMBED_TIMEOUT_S = 600.0  # a candidate's first embed includes model load
+CandidateConfig = namedtuple(
+    "CandidateConfig", ("model", "dims", "base_url", "query_prefix"),
+    defaults=(OLLAMA_BASE_URL, None),
+)
 OLLAMA_CANDIDATES = {
-    "E0": {"model": "nomic-embed-text", "dims": 768},
-    "E1": {"model": "qwen3-embedding:0.6b", "dims": 1024},
-    "E2": {
-        "model": "qwen3-embedding:0.6b",
-        "dims": 1024,
+    "E0": CandidateConfig("nomic-embed-text", 768),
+    "E1": CandidateConfig("qwen3-embedding:0.6b", 1024),
+    "E2": CandidateConfig(
+        "qwen3-embedding:0.6b",
+        1024,
         # Qwen3-Embedding prefixes queries only, client-side (ollama adds no
         # instructions — survey §5); documents stay unprefixed.
-        "query_prefix": (
+        query_prefix=(
             "Instruct: Given a user query, retrieve relevant passages that "
             "answer the query\nQuery: "
         ),
-    },
-    "E3": {"model": "embeddinggemma:300m", "dims": 768},
+    ),
+    "E3": CandidateConfig("embeddinggemma:300m", 768),
     # Variant check outstanding (tag vs HF card, log open item): dims is the
     # expectation to validate against, not a verified fact.
-    "E4": {"model": "snowflake-arctic-embed2:568m", "dims": 1024},
+    "E4": CandidateConfig("snowflake-arctic-embed2:568m", 1024),
 }
 
 
 def http_post_json(url, payload, timeout):
     """The real transport: POST JSON, return the parsed response body.
 
-    Loud on HTTP and connection failures, with a body excerpt — a bare
-    status or traceback would send the runner to ollama's logs for nothing."""
+    Loud on HTTP, connection, mid-read and non-JSON failures, with a body
+    excerpt or reason — a bare status or traceback would send the runner to
+    ollama's logs for nothing."""
     request = Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
@@ -159,12 +170,21 @@ def http_post_json(url, payload, timeout):
     )
     try:
         with urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
+            body = response.read().decode("utf-8")
     except HTTPError as error:
-        body = error.read().decode("utf-8", "replace").strip()[:300]
-        raise SystemExit(f"ollama embed: HTTP {error.code} from {url}: {body}")
+        detail = error.read().decode("utf-8", "replace").strip()[:300]
+        raise SystemExit(f"ollama embed: HTTP {error.code} from {url}: {detail}")
     except URLError as error:
         raise SystemExit(f"ollama embed: cannot reach {url}: {error.reason}")
+    except OSError as error:  # read-side timeouts/resets skip URLError's wrap
+        raise SystemExit(f"ollama embed: connection to {url} failed: {error}")
+    try:
+        return json.loads(body)
+    except json.JSONDecodeError as error:
+        raise SystemExit(
+            f"ollama embed: {url} response not parseable as JSON "
+            f"({error}) — body starts: {body[:120]!r}"
+        )
 
 
 class OllamaEmbedder:
@@ -178,7 +198,7 @@ class OllamaEmbedder:
     client-side MRL truncation. Loud failures on everything that would
     silently shift metrics: batch/index/count mismatches, measured vs
     configured widths (the variant preflight), truncation past the served
-    width, zero-norm vectors. transport is injectable so tests replay
+    width, zero or non-finite vectors. transport is injectable so tests replay
     recorded fixture responses with no ollama, no VRAM, no network.
     """
 
@@ -273,11 +293,13 @@ class OllamaEmbedder:
                     f"{self.model}'s served {len(vector)} dims"
                 )
             vector = vector[: self.truncate]
-        norm = math.sqrt(sum(v * v for v in vector))
-        if not norm:
+        norm = l2_norm(vector)
+        # A zero norm would crash the renormalize; a non-finite one (NaN/inf
+        # components) would pass silently and shift every cosine — both fail.
+        if not norm or not math.isfinite(norm):
             raise SystemExit(
-                f"ollama embed: zero vector from {self.model} — refusing to "
-                f"renormalize (checkpoint the corpus text that produced it)"
+                f"ollama embed: zero or non-finite vector from {self.model} — "
+                f"refusing to renormalize (checkpoint the text that made it)"
             )
         return [v / norm for v in vector]
 
@@ -697,28 +719,25 @@ def make_embedder(name, candidate=None, truncate=None):
             )
         return StubEmbedder()
     if name == "ollama":
+        labels = ", ".join(sorted(OLLAMA_CANDIDATES))
         if candidate is None:
             raise SystemExit(
-                "--embedder ollama requires --candidate (one of "
-                + ", ".join(sorted(OLLAMA_CANDIDATES)) + ")"
+                f"--embedder ollama requires --candidate (one of {labels})"
             )
         entry = OLLAMA_CANDIDATES.get(candidate)
         if entry is None:
-            raise SystemExit(
-                f"unknown ollama candidate {candidate!r} (one of "
-                + ", ".join(sorted(OLLAMA_CANDIDATES)) + ")"
-            )
-        if truncate is not None and truncate > entry["dims"]:
+            raise SystemExit(f"unknown ollama candidate {candidate!r} (one of {labels})")
+        if truncate is not None and truncate > entry.dims:
             raise SystemExit(
                 f"ollama candidate {candidate}: truncation target {truncate} "
-                f"exceeds its configured native dims {entry['dims']}"
+                f"exceeds its configured native dims {entry.dims}"
             )
         return OllamaEmbedder(
             name=candidate,
-            model=entry["model"],
-            dims=entry["dims"],
-            base_url=entry.get("base_url", OLLAMA_BASE_URL),
-            query_prefix=entry.get("query_prefix"),
+            model=entry.model,
+            dims=entry.dims,
+            base_url=entry.base_url,
+            query_prefix=entry.query_prefix,
             truncate=truncate,
         )
     raise SystemExit(f"unknown embedder {name!r}")

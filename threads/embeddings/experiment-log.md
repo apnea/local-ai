@@ -20,9 +20,9 @@ chunks), text/entity corpus `local-ai` (embedded units). Scoring is deterministi
 Measure: `measure-embeddings.py` — subcommands `corpus` (export from plugin store),
 `score` (metrics over a corpus + golden set), `time` (bulk + latency),
 `report` (Pareto table). One external seam: this CLI. One internal, test-only seam:
-the embedder interface `embed(texts) → vectors` (ollama `/v1/embeddings` client in
-production, deterministic stub in tests; test path has no ollama, no VRAM, no
-network).
+the embedder interface `embed(texts, query=False) → vectors` (ollama `/v1/embeddings`
+client in production, deterministic stub in tests; test path has no ollama, no
+VRAM, no network).
 
 ## Label registry
 
@@ -156,20 +156,22 @@ Open items carried into the next tickets:
   ignores it, and the E2 config carries Qwen3's client-side query prefix
   (`Instruct: ...` + newline + `Query: `) applied to the query batch only,
   documents unprefixed (per Qwen3's card; ollama adds no instructions,
-  survey §5). The instruction body ("Given a user query, retrieve relevant
-  passages that answer the query") is this harness's generic-retrieval
-  choice, not model-card-verbatim for a named task; revisit if E2
-  underperforms E1 suspiciously across all workloads. The results record's
+  survey §5). The template is Qwen3's card format, `Instruct: {task}\nQuery:
+  {query}` (card-verbatim); the task body is this harness's generic-retrieval
+  choice — the card itself prescribes task-tailored instruction bodies, and
+  the operator's real client would carry this workload's body, not the
+  card's web-search example. Revisit if E2 underperforms E1 suspiciously
+  across all workloads. The results record's
   embedder params now carry model, base URL, native dims, query prefix and
   truncation (story 15 provenance).
   Loud-failure design (nothing may shift metrics silently): response
-  count/index/shape mismatches, truncation past the served width, zero-norm
-  vectors, and — serving the outstanding arctic variant check (story 2) —
+  count/index/shape mismatches, truncation past the served width, zero or
+  non-finite vectors (NaN passes a zero-norm guard), and — serving the outstanding arctic variant check (story 2) —
   measured-vs-configured width disagreement names the model and both numbers
   and stops the run. E4's `dims: 1024` is the expectation to validate
   against, not a verified fact; the first real E4 embed completes the
   preflight one way or the other.
-  Tests (TDD, `tests/test_ollama_embedder.py`, 35 cases): the client's HTTP
+  Tests (TDD, `tests/test_ollama_embedder.py`, 38 cases): the client's HTTP
   transport is injected and replays recorded-shape responses
   (`fixtures/ollama/`) — fixture vector values are hand-derived
   (e.g. `[3,0,…,4]` → `[0.6,…,0.8]`), so normalization, index assembly,
