@@ -517,5 +517,43 @@ class RealTransportErrorMapping(unittest.TestCase):
         self.assertIn("/v1/embeddings", message)
 
 
+class UsageAccounting(unittest.TestCase):
+    """usage_prompt_tokens accumulates engine-reported prompt tokens across
+    embed() calls (timing's tokens/sec, ticket 07); responses without usage
+    add nothing. The counter is the delta source between a timing run's
+    before/after reads."""
+
+    def test_accumulates_across_calls_and_subbatches(self):
+        calls = {"n": 0}
+
+        def transport(url, payload, timeout):
+            calls["n"] += 1
+            texts = payload["input"]
+            return {
+                "data": [
+                    {"index": i, "embedding": [1.0, 0.0, 0.0, 0.0]}
+                    for i in range(len(texts))
+                ],
+                "usage": {"prompt_tokens": 3 * calls["n"]},
+            }
+
+        embedder = measure.OllamaEmbedder(
+            "E", "m", 4, batch_size=2, transport=transport
+        )
+        embedder.embed(["a", "b", "c", "d", "e"])  # 3 sub-batch requests
+        self.assertEqual(calls["n"], 3)
+        self.assertEqual(embedder.usage_prompt_tokens, 3 + 6 + 9)
+        embedder.embed(["f"])  # one more request
+        self.assertEqual(embedder.usage_prompt_tokens, 3 + 6 + 9 + 12)
+
+    def test_missing_usage_adds_nothing(self):
+        def transport(url, payload, timeout):
+            return {"data": [{"index": 0, "embedding": [1.0, 0.0, 0.0, 0.0]}]}
+
+        embedder = measure.OllamaEmbedder("E", "m", 4, transport=transport)
+        embedder.embed(["a"])
+        self.assertEqual(embedder.usage_prompt_tokens, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

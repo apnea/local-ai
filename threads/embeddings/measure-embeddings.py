@@ -20,8 +20,11 @@ Subcommands:
            corpus (ticket #08): --window N fixed-window splitter (text)
            or --strip-header (code). Plugin untouched; variant ids are
            content hashes of the derived text.
-  time     Bulk-indexing throughput + query latency (ticket #07). Not
-           implemented yet.
+  time     Serving behaviour per configuration (ticket #07): bulk-indexing
+           throughput (three runs per concurrency level) and query latency
+           p50/p95 per concurrency level, peak VRAM/RAM sampled alongside.
+           Writes timing/1 records per bulk run and latency level plus a
+           timing-summary rollup into --out-dir.
   report   Per-workload Pareto report (ticket #10). Not implemented yet.
 
 Scoring is deterministic: cosine similarity over embedder vectors, ranked per
@@ -41,9 +44,13 @@ import os
 import re
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
+import threading
+import time
 from collections import namedtuple
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -91,6 +98,10 @@ class StubEmbedder:
 
     def __init__(self):
         self._vocab = None
+        # Engine-reported prompt tokens are an ollama concept; the stub
+        # serves none, so timing records tokens as null rather than a fake
+        # client-side estimate.
+        self.usage_prompt_tokens = None
 
     @property
     def dims(self):
@@ -232,6 +243,11 @@ class OllamaEmbedder:
         self.truncate = truncate
         self.batch_size = batch_size
         self._transport = transport
+        # Cumulative engine-reported prompt tokens across embed() calls
+        # (timing's tokens/sec, ticket 07). Guarded: the time subcommand
+        # drives embed() from several threads.
+        self.usage_prompt_tokens = 0
+        self._usage_lock = threading.Lock()
 
     @property
     def dims(self):
@@ -298,6 +314,11 @@ class OllamaEmbedder:
                     f"({self.model} at {self.base_url})"
                 )
             by_index[index] = vector
+        usage = response.get("usage") if isinstance(response, dict) else None
+        tokens = usage.get("prompt_tokens") if isinstance(usage, dict) else None
+        if isinstance(tokens, (int, float)):
+            with self._usage_lock:
+                self.usage_prompt_tokens += tokens
         return [self._finalize(by_index[i]) for i in range(len(texts))]
 
     def _finalize(self, vector):
@@ -1015,6 +1036,306 @@ def cmd_corpus(args):
     )
 
 
+# --- timing (ticket 07, #9) -------------------------------------------------
+# Measures corpora (serving behaviour), not relevance: no golden set. One
+# warmup embed per run, discarded (thread discipline: warmup is never a
+# sample). Concurrency is client-side in-flight requests; ollama's queueing
+# is part of what's measured.
+
+def percentile(sorted_values, quantile):
+    """Nearest-rank percentile on an ascending-sorted list: the smallest
+    observed value whose 1-based rank is >= quantile * n — a real sample,
+    never an interpolation. Loud on an empty or unsorted sample (a caller
+    bug would otherwise read as a quietly wrong latency)."""
+    if not sorted_values:
+        raise SystemExit("percentile: empty sample")
+    for prev, cur in zip(sorted_values, sorted_values[1:]):
+        if prev > cur:
+            raise SystemExit("percentile: input must be ascending-sorted")
+    rank = max(1, math.ceil(quantile * len(sorted_values)))
+    return sorted_values[min(rank, len(sorted_values)) - 1]
+
+
+def sample_vram_mib():
+    """Peak-sampling probe: nvidia-smi's used VRAM in MiB, None when the
+    probe is unavailable — timing records null, never a guess."""
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.used",
+             "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=10,
+        )
+        return int(out.stdout.splitlines()[0])
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return None
+
+
+def sample_ram_used_mib():
+    """System RAM in use (MemTotal - MemAvailable), MiB, from /proc/meminfo;
+    None where that file doesn't exist."""
+    try:
+        info = {}
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            key, _, value = line.partition(":")
+            info[key] = int(value.split()[0])  # kB
+        return (info["MemTotal"] - info["MemAvailable"]) // 1024
+    except (OSError, KeyError, ValueError, IndexError):
+        return None
+
+
+class PeakSampler:
+    """Poll VRAM/RAM in a daemon thread while a timing run executes; record
+    the first sample (baseline) and the peaks. Probe functions returning
+    None (unavailable) leave that stat null. Sampling intervals are idle
+    waits, so the sampler never competes with the measured requests."""
+
+    def __init__(self, vram_fn, ram_fn, interval):
+        self._vram_fn = vram_fn
+        self._ram_fn = ram_fn
+        self._interval = interval
+        self._stop = threading.Event()
+        self.baseline_vram = None
+        self.peak_vram = None
+        self.peak_ram = None
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+
+    def __enter__(self):
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        self._thread.join(timeout=self._interval * 4 + 10)
+
+    def _loop(self):
+        while not self._stop.is_set():
+            vram = self._vram_fn()
+            if vram is not None:
+                if self.baseline_vram is None:
+                    self.baseline_vram = vram
+                self.peak_vram = vram if self.peak_vram is None else max(
+                    self.peak_vram, vram
+                )
+            ram = self._ram_fn()
+            if ram is not None:
+                self.peak_ram = ram if self.peak_ram is None else max(
+                    self.peak_ram, ram
+                )
+            self._stop.wait(self._interval)
+
+    def stats(self):
+        return {
+            "peak_vram_mib": self.peak_vram,
+            "baseline_vram_mib": self.baseline_vram,
+            "peak_ram_used_mib": self.peak_ram,
+        }
+
+
+def sample_corpus_texts(units, target):
+    """Deterministic stride sample of corpus units for timing: the whole
+    corpus when it is already ≈ target units, otherwise every stride-th
+    unit to land ≈ target. Returns (texts, meta)."""
+    unit_list = list(units)
+    if not unit_list:
+        raise SystemExit("time: corpus has no units to time")
+    stride = max(1, math.ceil(len(unit_list) / target))
+    texts = [unit["text"] for unit in unit_list[::stride]]
+    meta = {"units": len(unit_list), "sampled": len(texts), "stride": stride}
+    return texts, meta
+
+
+def run_bulk(embedder, texts, concurrency, request_texts, sampler_args, run_index):
+    """One bulk-indexing run: all texts through `concurrency` in-flight
+    requests of `request_texts` texts each; wall clock around the whole
+    submitted batch. tokens/sec comes from engine-reported usage deltas
+    (null for embedders that don't report usage)."""
+    batches = [
+        texts[i:i + request_texts]
+        for i in range(0, len(texts), request_texts)
+    ]
+    embedder.embed(texts[:1])  # warmup, discarded
+    tokens_before = embedder.usage_prompt_tokens
+    with PeakSampler(*sampler_args) as sampler:
+        start = time.perf_counter()
+        with ThreadPoolExecutor(max_workers=concurrency) as pool:
+            futures = [pool.submit(embedder.embed, batch) for batch in batches]
+            for future in futures:
+                future.result()
+        wall = max(time.perf_counter() - start, 1e-9)
+    tokens_after = embedder.usage_prompt_tokens
+    tokens = None if tokens_before is None else tokens_after - tokens_before
+    return {
+        "schema": "timing/1",
+        "record": "bulk",
+        "config": {
+            "concurrency": concurrency,
+            "request_texts": request_texts,
+            "texts": len(texts),
+            "run": run_index,
+            "warmup_discarded": True,
+        },
+        "requests": len(batches),
+        "wall_s": round(wall, 6),
+        "texts_per_s": round(len(texts) / wall, 2),
+        "prompt_tokens": tokens,
+        "tokens_per_s": None if tokens is None else round(tokens / wall, 1),
+        **sampler.stats(),
+    }
+
+
+def run_latency(embedder, texts, concurrency, samples, sampler_args):
+    """One latency run: `samples` single-text query-role requests at
+    `concurrency`; every raw per-request latency kept as evidence, p50/p95
+    nearest-rank over them."""
+    embedder.embed(texts[:1], query=True)  # warmup, discarded
+
+    def one(i):
+        start = time.perf_counter()
+        embedder.embed([texts[i % len(texts)]], query=True)
+        return (time.perf_counter() - start) * 1000.0
+
+    with PeakSampler(*sampler_args) as sampler:
+        with ThreadPoolExecutor(max_workers=concurrency) as pool:
+            latencies = list(pool.map(one, range(samples)))
+    ordered = sorted(latencies)
+    return {
+        "schema": "timing/1",
+        "record": "latency",
+        "config": {
+            "concurrency": concurrency,
+            "samples": samples,
+            "request_texts": 1,
+            "warmup_discarded": True,
+        },
+        "latencies_ms": ordered,
+        "p50_ms": percentile(ordered, 0.50),
+        "p95_ms": percentile(ordered, 0.95),
+        "mean_ms": sum(ordered) / len(ordered),
+        **sampler.stats(),
+    }
+
+
+def write_json_record(path, record):
+    """Atomically write one JSON record (single document, indented)."""
+    path = path.expanduser()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def cmd_time(args):
+    for flag, value in (
+        ("--bulk-texts", args.bulk_texts),
+        ("--bulk-request-texts", args.bulk_request_texts),
+        ("--bulk-runs", args.bulk_runs),
+        ("--latency-samples", args.latency_samples),
+    ):
+        if value < 1:
+            raise SystemExit(f"time: {flag} must be >= 1, got {value}")
+    if args.sample_interval <= 0:
+        raise SystemExit(
+            f"time: --sample-interval must be > 0, got {args.sample_interval}"
+        )
+    for flag, values in (
+        ("--bulk-concurrency", args.bulk_concurrency),
+        ("--latency-concurrency", args.latency_concurrency),
+    ):
+        if any(v < 1 for v in values):
+            raise SystemExit(f"time: {flag} entries must be >= 1, got {values}")
+
+    embedder = make_embedder(args.embedder, candidate=args.candidate)
+    embedder_block = {
+        "name": embedder.name, "params": embedder.params, "dims": embedder.dims,
+    }
+    texts, sample_meta = sample_corpus_texts(
+        load_corpus(args.corpus).values(), args.bulk_texts
+    )
+    corpus_meta = {
+        "path": display_path(args.corpus),
+        "sha256": file_sha256(args.corpus),
+        **sample_meta,
+    }
+    vram_fn = (lambda: None) if args.no_gpu_sample else sample_vram_mib
+    sampler_args = (vram_fn, sample_ram_used_mib, args.sample_interval)
+    out_dir = args.out_dir.expanduser()
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    bulk_summary = []
+    for concurrency in args.bulk_concurrency:
+        for run_index in range(1, args.bulk_runs + 1):
+            record = run_bulk(
+                embedder, texts, concurrency, args.bulk_request_texts,
+                sampler_args, run_index,
+            )
+            record["embedder"] = embedder_block
+            record["corpus"] = corpus_meta
+            name = f"bulk-c{concurrency}-r{run_index}.json"
+            write_json_record(out_dir / name, record)
+            print(
+                f"time: bulk c={concurrency} r={run_index}/{args.bulk_runs}: "
+                f"{record['texts_per_s']} texts/s "
+                f"({record['requests']} requests, {record['wall_s']}s)",
+                file=sys.stderr,
+            )
+            bulk_summary.append({
+                "file": name,
+                "concurrency": concurrency,
+                "run": run_index,
+                "texts_per_s": record["texts_per_s"],
+                "tokens_per_s": record["tokens_per_s"],
+                "wall_s": record["wall_s"],
+                "peak_vram_mib": record["peak_vram_mib"],
+                "peak_ram_used_mib": record["peak_ram_used_mib"],
+            })
+
+    latency_summary = []
+    for concurrency in args.latency_concurrency:
+        record = run_latency(
+            embedder, texts, concurrency, args.latency_samples, sampler_args
+        )
+        record["embedder"] = embedder_block
+        record["corpus"] = corpus_meta
+        name = f"latency-c{concurrency}.json"
+        write_json_record(out_dir / name, record)
+        print(
+            f"time: latency c={concurrency}: p50 {record['p50_ms']:.1f} ms, "
+            f"p95 {record['p95_ms']:.1f} ms over {args.latency_samples}",
+            file=sys.stderr,
+        )
+        latency_summary.append({
+            "file": name,
+            "concurrency": concurrency,
+            "samples": args.latency_samples,
+            "p50_ms": record["p50_ms"],
+            "p95_ms": record["p95_ms"],
+            "peak_vram_mib": record["peak_vram_mib"],
+        })
+
+    summary = {
+        "schema": "timing/1",
+        "record": "timing-summary",
+        "embedder": embedder_block,
+        "corpus": corpus_meta,
+        "config": {
+            "bulk_texts": args.bulk_texts,
+            "bulk_request_texts": args.bulk_request_texts,
+            "bulk_concurrency": args.bulk_concurrency,
+            "bulk_runs": args.bulk_runs,
+            "latency_concurrency": args.latency_concurrency,
+            "latency_samples": args.latency_samples,
+            "sample_interval_s": args.sample_interval,
+            "warmup_discarded": True,
+            "gpu_sampled": not args.no_gpu_sample,
+        },
+        "bulk": bulk_summary,
+        "latency": latency_summary,
+    }
+    line = json.dumps(summary, indent=2)
+    print(line)
+    write_json_record(out_dir / "timing.json", summary)
+
+
 def file_sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -1161,8 +1482,66 @@ def make_parser():
     )
     p_variants.set_defaults(func=cmd_variants)
 
-    p_time = sub.add_parser("time", help="bulk + latency timing runs (ticket #07)")
-    p_time.set_defaults(func=not_implemented("time", 7))
+    p_time = sub.add_parser(
+        "time",
+        help="bulk + latency timing runs (ticket #07)",
+        description=(
+            "Measure serving behaviour for one configuration: bulk-indexing"
+            " throughput over ≈ --bulk-texts real corpus chunks at"
+            " --bulk-concurrency in-flight requests of --bulk-request-texts"
+            " texts each (three runs per level), and query latency p50/p95"
+            " at --latency-concurrency levels, single-text query-role"
+            " requests. Peak VRAM/RAM sampled alongside (nvidia-smi +"
+            " /proc/meminfo). Measures corpora, not relevance — no golden"
+            " set. One warmup embed per run, discarded."
+        ),
+    )
+    p_time.add_argument("--embedder", choices=["stub", "ollama"], default="stub")
+    p_time.add_argument(
+        "--candidate", choices=sorted(OLLAMA_CANDIDATES), default=None,
+        help="bake-off label (E0-E4) configuring the ollama embedder",
+    )
+    p_time.add_argument(
+        "--corpus", type=Path, default=THREAD_DIR / "corpora" / "text.jsonl",
+        help="texts to send (default: the frozen text corpus)",
+    )
+    p_time.add_argument(
+        "--bulk-texts", type=int, default=1000,
+        help="≈ how many real chunks one bulk run sends (stride-sampled)",
+    )
+    p_time.add_argument(
+        "--bulk-request-texts", type=int, default=32,
+        help="texts per bulk request; concurrency is in-flight requests",
+    )
+    p_time.add_argument(
+        "--bulk-concurrency", type=int, nargs="+", default=[16, 32],
+        help="bulk in-flight-request levels (ticket 07: 16-32)",
+    )
+    p_time.add_argument(
+        "--bulk-runs", type=int, default=3,
+        help="bulk runs per concurrency level (full matrix: 3)",
+    )
+    p_time.add_argument(
+        "--latency-concurrency", type=int, nargs="+", default=[1, 4, 8],
+        help="latency in-flight-request levels (ticket 07: 1/4/8)",
+    )
+    p_time.add_argument(
+        "--latency-samples", type=int, default=48,
+        help="single-text requests per latency level",
+    )
+    p_time.add_argument(
+        "--sample-interval", type=float, default=2.0,
+        help="VRAM/RAM sampler poll interval in seconds",
+    )
+    p_time.add_argument(
+        "--no-gpu-sample", action="store_true",
+        help="skip the nvidia-smi sampler (VRAM recorded null; test path)",
+    )
+    p_time.add_argument(
+        "--out-dir", type=Path, required=True,
+        help="directory for bulk-*/latency-*/timing.json records",
+    )
+    p_time.set_defaults(func=cmd_time)
 
     p_report = sub.add_parser("report", help="per-workload Pareto report (ticket #10)")
     p_report.set_defaults(func=not_implemented("report", 10))
