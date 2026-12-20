@@ -40,8 +40,8 @@ ollama, no VRAM, no network).
 | Step | Change | Status |
 |---|---|---|
 | E0–E4 | model bake-off, per-workload scores (ticket 06) | done 2026-12-20 |
+| E5–E12 | chunk sweep on top-2 configs (ticket 08) | done 2026-12-21 |
 | E0–E4 | timing: bulk throughput (3 runs/config) + latency p50/p95 at concurrency 1/4/8 (ticket 07) | planned — GO gate |
-| E-top2 | chunk-size sweep (ticket 08) | planned — GO gate |
 | E-winner | dimension sweep: MRL truncation 1024→768/512 + renorm (ticket 09) | planned — GO gate |
 | — | Pareto report + per-workload verdict (ticket 10) | planned |
 
@@ -217,21 +217,66 @@ subset. No blended block — per-workload is the decision surface (story 7).
   execution. Ticket 08's code "headers included" side needs no new runs —
   it is E3/E4's bake-off records on `code.jsonl`.
 
+- **Chunk-sweep results (ticket 08, #10)** — scored 2026-12-20→21; runs in
+  `runs/20261220T233641Z-E5..E12/` (one deterministic run per config; GO =
+  operator, 2026-12-21, recorded in the preflight entry). Text arms ride
+  the unchanged `code.jsonl`, the code arm rides the unchanged `text.jsonl`
+  (golden mapping expands onto derived units — see the design entry).
+  Native-width vector dumps (`vectors.jsonl`, schema vectors/1) persisted
+  in every run dir per operator decision (2).
+
+  | arm | workload | hit@3 | hit@5 | mrr | nDCG@10 | parent (bake-off) |
+  |---|---|---|---|---|---|---|
+  | E5 = E0 × 256w | text | 0.80 | 0.90 | 0.728 | 0.683 | 0.90 / 0.90 / 0.787 / 0.816 |
+  | E6 = E0 × 512w | text | 0.90 | 0.90 | 0.787 | 0.816 | identical, byte-for-byte |
+  | E7 = E0 × 1024w | text | 0.90 | 0.90 | 0.787 | 0.816 | identical (boundary arm) |
+  | E8 = E2 × 256w | text | 0.90 | 0.90 | 0.801 | 0.724 | 0.90 / 0.90 / 0.801 / 0.797 |
+  | E9 = E2 × 512w | text | 0.90 | 0.90 | 0.801 | 0.793 | ±0.004 nDCG |
+  | E10 = E2 × 1024w | text | 0.90 | 0.90 | 0.801 | 0.795 | ±0.002 nDCG (boundary arm) |
+  | E11 = E3 × noheader | code | 0.70 | 0.80 | 0.620 | 0.652 | 0.70 / 0.90 / 0.645 / 0.730 |
+  | E12 = E4 × noheader | code | 0.50 | 0.50 | 0.536 | 0.536 | 0.50 / 0.70 / 0.539 / 0.645 |
+
+  Entity rides the text corpus (entity mrr / separation): E5 0.759 / 0.156,
+  E6 = E7 = parent 0.812 / 0.156, E8 0.564 / 0.254, E9 = E10 0.617 / 0.254
+  (parents: E0 0.812 / 0.156, E2 0.617 / 0.254). Held-out (n=6):
+  E5 0.440, E6 = E7 0.444, E8 0.384, E9 = E10 0.387, E11 0.672,
+  E12 0.552 (parents 0.444 / 0.387 / 0.630 / 0.548).
+
+  Observations:
+  - **256-word windows hurt text retrieval on both configs** (E0 mrr
+    −0.059, nDCG −0.133; E2 nDCG −0.073; entity mrr −0.053 on both) — two
+    golden refs split at 256, and the halved context degrades matching.
+  - **512 and 1024 score parent-like.** For E0 the 512/1024 rows are
+    byte-identical to the parent: no golden-relevant parent splits at 512
+    (0 of 20 text/entity refs), nomic embeds whitespace-trimmed windows
+    identically, and the split windows never displace a graded position.
+    E2 differs within ±0.004 nDCG (qwen embeddings shift marginally under
+    trim). Fixed 512-word windows are a safe bounded re-chunking if a
+    consumer needs one; nothing smaller wins.
+  - **The plugin's chunking is not a text-retrieval limiter** on these
+    corpora — the sweep's answer: keep it. `text-1024` behaved parent-like
+    exactly as pre-registered (boundary arm, not chunk-size evidence).
+  - **Code headers help: keep them.** Stripping the plugin's metadata
+    header costs E3 (mrr −0.025, nDCG −0.078, hit@5 −0.10) and buys E4
+    nothing (mrr −0.003, nDCG −0.109). Headers carry retrieval signal.
+  - Ticket 10 inputs: per-workload winners unchanged by the sweep — code:
+    E3 with headers; text: E0/E2 near-tie at parent chunking.
+  - Re-score machinery validated on real data: E8's dump re-scored via
+    `score --from-dump` reproduces E8's metrics and golden_mapping exactly
+    (2026-12-21). Ticket 09 therefore needs no re-embedding anywhere: text
+    arms re-score from E8/E9/E10 dumps; the code-workload vectors ride the
+    same dumps (code.jsonl embedded alongside), and E13 (E2 × code @1024)
+    becomes a from-dump record.
+
 ## Open items
 
-- Chunk-sweep design (ticket 08): DECIDED 2026-12-20 (client-side, see the
-  Results entry) — pre-gate work done 2026-12-21: golden relevance mapping
-  (scorer-side containment via parent_id, tied grades; `score` on variant
-  corpora works, results record discloses the expansion, golden file stays
-  frozen — 6 new tests). Words-as-token proxy BLESSED and model-loading GO
-  given by the operator 2026-12-21 (see preflight entry) — gate clear.
-- 2k-ctx truncation caveat (above) — sweep arms bound units at ≤1024 words
+- 2k-ctx truncation caveat — sweep arms bound units at ≤1024 words
   (≈1.3–1.9k BPE tokens, word- vs char-based estimates), under 2k on both;
   the caveat still applies to parent-chunk scoring (tickets 06/07 records).
 - Ticket 09: truncation targets 1024→768/512, scope Qwen3-only (operator,
   2026-12-21); vector-cache DECIDED — persist dumps at ticket 08, re-score
-  only (no fresh re-embed per config; one native E2 code-corpus pass, E13,
-  supplies the missing code-workload vectors).
+  only (done: dumps in E8/E9/E10 carry both corpora's vectors; one view,
+  no re-embedding; E13 = from-dump record).
 - E5+ candidate: arctic query-prefix arm (`query: `, per its card) if
-  entity/code separation matters to the verdict.
-- `time` / `report` subcommands not yet built (tickets 07 / 10).
+  entity/code separation matters to the verdict — sweep results did not
+  change separation ranking (E2/E4 still lead); still open for ticket 10.

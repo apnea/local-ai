@@ -1,0 +1,67 @@
+{
+  "schema": "results/1",
+  "embedder": {
+    "name": "E4",
+    "params": {
+      "model": "snowflake-arctic-embed2:568m",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "dims": 1024,
+      "query_prefix": null,
+      "truncate": null
+    },
+    "dims": 1024
+  },
+  "corpus": {
+    "paths": [
+      "threads/embeddings/corpora/text.jsonl",
+      "threads/embeddings/corpora/code-noheader.jsonl"
+    ],
+    "sha256s": [
+      "645843f7b7bb0135702e0cf58f86910e3412fc3035537438ef6d1a1c7878c569",
+      "f140b7f1af69449916a3dd6e076e294114a80b36e1492db181f67553a217933e"
+    ]
+  },
+  "golden": {
+    "path": "threads/embeddings/golden/golden-v1.json",
+    "sha256": "3ef299d0a10988313b8ef7e941a52beff14cfc590fde80f027689fa606bde7b3",
+    "ratified": true
+  },
+  "metrics": {
+    "per_workload": {
+      "text": {
+        "n": 10,
+        "hit@3": 0.6,
+        "hit@5": 0.6,
+        "mrr": 0.530362,
+        "ndcg@10": 0.493444
+      },
+      "code": {
+        "n": 10,
+        "hit@3": 0.5,
+        "hit@5": 0.5,
+        "mrr": 0.535839,
+        "ndcg@10": 0.535621
+      },
+      "entity": {
+        "n": 10,
+        "hit@3": 0.7,
+        "hit@5": 0.7,
+        "mrr": 0.725422,
+        "ndcg@10": 0.76224,
+        "separation": 0.24641
+      }
+    },
+    "held_out": {
+      "n": 6,
+      "hit@3": 0.5,
+      "hit@5": 0.5,
+      "mrr": 0.551691,
+      "ndcg@10": 0.607545
+    }
+  },
+  "golden_mapping": {
+    "rule": "containment via parent_id",
+    "items_mapped": 10,
+    "refs_expanded": 10
+  }
+}
