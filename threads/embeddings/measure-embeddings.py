@@ -18,10 +18,11 @@ Subcommands:
            implemented yet.
   report   Per-workload Pareto report (ticket #10). Not implemented yet.
 
-Scoring is deterministic: cosine similarity over embedder vectors, ranked
-per workload against that workload's corpus items only (ties break by item
-id). Golden items reference corpus ids, `relevant` ordered best-first;
-entity items carry `hard_negatives`; any item may be `held_out`.
+Scoring is deterministic: cosine similarity over embedder vectors, ranked per
+workload against that workload's pool (entity ranks over the text corpus —
+entity golden items reference text units; ties break by item id). Golden items
+reference corpus ids, `relevant` ordered best-first; entity items carry
+`hard_negatives`; any item may be `held_out`.
 
 Stdlib only.
 """
@@ -130,15 +131,26 @@ def load_corpus(path):
             raise SystemExit(f"{path}: not parseable as corpus/1 JSON or corpus-jsonl/1 JSONL: {error}")
         if (
             not docs
+            or not isinstance(docs[0], dict)
             or docs[0].get("schema") != "corpus-jsonl/1"
             or docs[0].get("record") != "provenance"
         ):
-            got = docs[0].get("schema") if docs else "nothing"
+            got = docs[0].get("schema") if isinstance(docs[:1][0], dict) else "non-object first line"
             raise SystemExit(
                 f"{path}: expected corpus/1 JSON or corpus-jsonl/1 JSONL "
                 f"starting with a provenance line, got {got!r}"
             )
-        units = [d for d in docs[1:] if d.get("record") == "unit"]
+        units = []
+        for d in docs[1:]:
+            # Loud on anything unexpected: a silently skipped line would
+            # shrink the corpus and shift every metric.
+            if not isinstance(d, dict) or d.get("record") != "unit":
+                kind = d.get("record") if isinstance(d, dict) else type(d).__name__
+                raise SystemExit(
+                    f"{path}: unexpected record {kind!r} in corpus-jsonl/1 "
+                    f"(expected one provenance line then unit lines)"
+                )
+            units.append(d)
     items = {}
     for item in units:
         for field in ("id", "workload", "text"):
@@ -172,9 +184,10 @@ def load_golden(path):
     if doc.get("schema") != "golden/1":
         raise SystemExit(f"{path}: expected schema golden/1, got {doc.get('schema')!r}")
     # Ratification state is explicit, never implied: "ratified": false marks
-    # an agent-drafted set pending operator ratification (issue #5), true an
-    # operator-ratified one. Absence or a non-bool fails loudly so the state
-    # cannot silently drift into results records.
+    # an agent-drafted set pending operator ratification, true an
+    # operator-ratified one (strictness per ticket 03 / issue #5; the flip
+    # itself is ticket 05 / issue #7). Absence or a non-bool fails loudly so
+    # the state cannot silently drift into results records.
     if "ratified" not in doc:
         raise SystemExit(
             f"{path}: golden doc missing ratification state: add "
@@ -196,8 +209,18 @@ def load_golden(path):
             raise SystemExit(
                 f"{path}: golden item {item['id']}: unknown workload {item['workload']!r}"
             )
-        if not item["relevant"]:
-            raise SystemExit(f"{path}: golden item {item['id']}: empty relevant list")
+        if not isinstance(item.get("relevant"), list) or not item["relevant"]:
+            raise SystemExit(
+                f"{path}: golden item {item['id']}: 'relevant' must be a non-empty list"
+            )
+        if "held_out" in item and not isinstance(item["held_out"], bool):
+            raise SystemExit(
+                f"{path}: golden item {item['id']}: 'held_out' must be a bool"
+            )
+        if "hard_negatives" in item and not isinstance(item["hard_negatives"], list):
+            raise SystemExit(
+                f"{path}: golden item {item['id']}: 'hard_negatives' must be a list"
+            )
         items.append(item)
     return items, ratified
 
@@ -251,8 +274,33 @@ def aggregate(blocks, extra_keys=()):
     return agg
 
 
+def workload_pools(corpus):
+    """Retrieval pool per workload: the corpus units a workload ranks against.
+
+    Entity has no separate corpus: entity golden items reference units of the
+    text corpus (see the CORPUS_WORKLOADS note), so the entity pool is the
+    text units plus any explicitly entity-stamped ones (the fixture stamps
+    entity units; the exported corpora do not). Without the union, entity
+    retrieval metrics over the real corpora would be structurally zero for
+    every embedder, no matter how good.
+    """
+    pools = {}
+    for wl in WORKLOADS:
+        stamps = ("text", "entity") if wl == "entity" else (wl,)
+        pools[wl] = [cid for cid, it in corpus.items() if it["workload"] in stamps]
+    return pools
+
+
 def score_all(corpus, golden, embedder):
-    corpus_ids = {wl: [cid for cid, it in corpus.items() if it["workload"] == wl] for wl in WORKLOADS}
+    corpus_ids = workload_pools(corpus)
+    used = {item["workload"] for item in golden}
+    for wl in sorted(used):
+        if not corpus_ids[wl]:
+            present = sorted({it["workload"] for it in corpus.values()})
+            raise SystemExit(
+                f"golden workload {wl!r} has no corpus units to rank against "
+                f"(corpus workloads present: {present})"
+            )
     flat = [corpus[cid]["text"] for wl in WORKLOADS for cid in corpus_ids[wl]]
     corpus_vecs = dict(zip(
         [cid for wl in WORKLOADS for cid in corpus_ids[wl]],

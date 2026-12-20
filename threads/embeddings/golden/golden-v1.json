@@ -1,7 +1,7 @@
 {
   "schema": "golden/1",
   "ratified": false,
-  "note": "AGENT-DRAFTED, PENDING OPERATOR RATIFICATION (ticket #5; ratification is ticket #6/#05). Queries and relevance labels below are agent-labelled: every relevant id was verified by reading the frozen unit text, hard negatives are sibling entities sharing surface structure (near-identical metadata headers / doc skeletons) that must NOT cluster. Do not score any verdict off this set until an operator flips ratified to true.",
+  "note": "AGENT-DRAFTED under ticket 03 (issue #5), PENDING OPERATOR RATIFICATION — ratification itself is ticket 05 (issue #7). Queries and relevance labels below are agent-labelled: every relevant id was verified by reading the frozen unit text, hard negatives are sibling entities sharing surface structure (near-identical metadata headers / doc skeletons) that must NOT cluster. Do not score any verdict off this set until an operator flips ratified to true.",
   "items": [
     { "id": "t1", "workload": "text", "query": "what hardware does this repo run local LLM experiments on", "relevant": ["71248c18a206703d", "7c0999771b4f63f9"] },
     { "id": "t2", "workload": "text", "query": "why must every Strata container be stopped before any ollama or llama.cpp GPU work", "relevant": ["7412982866c40613"] },

@@ -51,7 +51,7 @@ Labels are claimed here before use; the run dir + SETUP.md carry the specifics.
 
 _(none yet for scoring — the `score` subcommand runs end-to-end on the bundled
 fixtures (`fixtures/`) with the stub embedder, and on the real frozen corpora
-with the stub as a smoke check (ticket 03). The results-record schema it emits
+with the stub as a seam check (ticket 03). The results-record schema it emits
 is `results/1`: embedder + dims, corpus/golden provenance (repo-relative
 paths + sha256s + ratification flag), per-workload metrics, held-out subset
 metrics. No blended block: per-workload scores are the decision surface, per
@@ -118,8 +118,24 @@ Open items carried into the next tickets:
   `corpora/code.jsonl` + `corpora/text.jsonl` (1,835 units; validation caught
   and fixed one mistyped id during drafting); full stub `score` run over both
   real corpora completes end-to-end in ~10 s and carries `ratified: false`
-  into the record. Stub numbers (bag-of-words: entity hit@5 0.0, separation
-  0.161) are seam smoke, not measurements — no `runs/` dump.
+  into the record. Stub numbers are a seam check, not measurements — no
+  `runs/` dump.
+  Review fixes (this entry's second commit): the entity retrieval pool is now
+  text-workload units plus any explicitly entity-stamped ones. Before, each
+  workload ranked only over units stamped with that workload, and the exported
+  corpora stamp only text/code — so entity retrieval metrics over the real
+  corpora were structurally 0.0 for *every* embedder (only separation was
+  informative); the fixture masked this by stamping entity units. Ticket 06
+  must not expect entity Hit@K/MRR/nDCG to be comparable to text/code pool
+  sizes: entity queries rank over ~920 text units. Score guard added: a
+  golden workload with no pool units fails loudly. Corpus-jsonl loading is
+  loud on unexpected record types (a silently skipped line would shift every
+  metric), and golden `held_out`/`hard_negatives` are type-checked like
+  `ratified`.
+  Corrected stub seam-check numbers (bag-of-words over both real corpora):
+  text hit@3 0.5 / mrr 0.303, code hit@3 0.2 / mrr 0.293, entity hit@3 0.6 /
+  mrr 0.543, separation 0.161 (pool-independent by definition); held-out
+  (n=6) mrr 0.444.
   Caveat: golden ids bind to today's corpus freezes by content hash; the text
   corpus is a point-in-time freeze of a live store, so a future re-export that
   changes a referenced unit's hash makes that golden item fail loudly (by

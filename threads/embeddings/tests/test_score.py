@@ -179,6 +179,21 @@ class GoldenValidation(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertIn("ratified", proc.stderr)
 
+    def test_non_bool_held_out_fails_loudly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            golden = Path(tmp) / "bad-held-out.json"
+            golden.write_text(json.dumps({
+                "schema": "golden/1",
+                "ratified": False,
+                "items": [{
+                    "id": "gx", "workload": "text", "query": "anything",
+                    "relevant": ["fx-t1"], "held_out": "yes",
+                }],
+            }))
+            proc = run_cli("score", "--golden", str(golden))
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("held_out", proc.stderr)
+
 
 class CorpusFormats(unittest.TestCase):
     """Ticket #5: golden ids must resolve against the *exported* corpora —
@@ -189,11 +204,15 @@ class CorpusFormats(unittest.TestCase):
         doc = json.loads(CORPUS.read_text())
         return doc["items"]
 
+    _default_metrics = None  # cached: one default `score` run per suite
+
     @classmethod
     def default_metrics(cls):
-        proc = run_cli("score")
-        assert proc.returncode == 0, proc.stderr
-        return json.loads(proc.stdout)["metrics"]
+        if cls._default_metrics is None:
+            proc = run_cli("score")
+            assert proc.returncode == 0, proc.stderr
+            cls._default_metrics = json.loads(proc.stdout)["metrics"]
+        return cls._default_metrics
 
     def test_score_accepts_exported_jsonl_corpus(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -237,7 +256,66 @@ class CorpusFormats(unittest.TestCase):
             self.assertIn("duplicate", proc.stderr)
             self.assertIn(items[2]["id"], proc.stderr)
 
+    def test_jsonl_unknown_record_type_fails_loudly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            jsonl = Path(tmp) / "corpus.jsonl"
+            items = self.fixture_items()
+            lines = [{"schema": "corpus-jsonl/1", "record": "provenance"}]
+            lines += [{"record": "unit", **items[0]}, {"record": "widget", "id": "x"}]
+            jsonl.write_text("".join(json.dumps(line) + "\n" for line in lines))
+            proc = run_cli("score", "--corpus", str(jsonl))
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("widget", proc.stderr)
+
+    def test_entity_items_rank_over_text_units_without_entity_stamps(self):
+        # Real corpora stamp only text/code workloads; entity golden items
+        # reference text-corpus units by design. Entity metrics must come out
+        # of that pool — not be structurally zero (ticket 03 review).
+        with tempfile.TemporaryDirectory() as tmp:
+            corpus = Path(tmp) / "corpus.json"
+            corpus.write_text(json.dumps({"schema": "corpus/1", "items": [
+                {"id": "tx1", "workload": "text",
+                 "text": "Alice Paget, principal flautist"},
+                {"id": "tx2", "workload": "text",
+                 "text": "Sourdough starter fermentation schedule"},
+                {"id": "cd1", "workload": "code",
+                 "text": "fn retry_with_backoff(attempts: u32)"},
+            ]}))
+            golden = Path(tmp) / "golden.json"
+            golden.write_text(json.dumps({
+                "schema": "golden/1", "ratified": False,
+                "items": [{
+                    "id": "e1", "workload": "entity", "query": "alice paget",
+                    "relevant": ["tx1"], "hard_negatives": ["tx2"],
+                }],
+            }))
+            proc = run_cli("score", "--corpus", str(corpus), "--golden", str(golden))
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            entity = json.loads(proc.stdout)["metrics"]["per_workload"]["entity"]
+            self.assertEqual(entity["n"], 1)
+            self.assertEqual(entity["hit@3"], 1.0)
+            self.assertEqual(entity["mrr"], 1.0)
+            self.assertGreater(entity["separation"], 0)
+
+    def test_golden_workload_without_corpus_units_fails_loudly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            corpus = Path(tmp) / "corpus.json"
+            corpus.write_text(json.dumps({"schema": "corpus/1", "items": [
+                {"id": "cd1", "workload": "code", "text": "fn retry()"},
+            ]}))
+            golden = Path(tmp) / "golden.json"
+            golden.write_text(json.dumps({
+                "schema": "golden/1", "ratified": False,
+                "items": [{
+                    "id": "t1", "workload": "text", "query": "retry",
+                    "relevant": ["cd1"],
+                }],
+            }))
+            proc = run_cli("score", "--corpus", str(corpus), "--golden", str(golden))
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("text", proc.stderr)
+            self.assertIn("no corpus units", proc.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
-
