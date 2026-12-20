@@ -1,551 +1,319 @@
-Your research note is a good starting point. I would take it one step further and approach this as a **small, controlled benchmarking exercise across three retrieval workloads**, rather than simply looking for the best embedding model.
+# Finding the sweet spot for local embedding models
 
-For your hardware, I suspect the sweet spot will be a combination of:
+**Date:** 2026-12-20  
+**Status:** Research note and proposed evaluation plan  
+**Companion note:** [`embedding-serving.md`](embedding-serving.md) — serving alternatives and the original Pascal/GTX 1070 investigation.
 
-1. A general-purpose embedding model for text, documentation and GraphRAG.
-2. A code-specialised embedding model for source-code indexing.
-3. A serving layer that can use both GPU and CPU, with batching and concurrency suited to your actual workloads.
+## 1. Purpose
 
-You probably don't need a 4B or 8B embedding model. Getting the indexing strategy, model choice, retrieval method and serving configuration right will likely make a bigger difference.
+This note extends the original serving investigation from *which server can run embeddings on this machine?* to the broader question: *which combination of embedding model, chunking strategy, retrieval method and serving engine gives the best quality/performance trade-off for the intended consumers?*
 
-# **1. First, understand the workloads separately**
+The target consumers are:
 
-Your two consumers have quite different requirements.
+1. **Codebase indexers and code search** — natural-language-to-code, code-to-code, symbol/function lookup, implementation discovery and cross-file context.
+2. **Text RAG and knowledge retrieval** — documentation, notes, architecture decisions and long-form technical material.
+3. **GraphRAG / knowledge and ontology applications** — entity descriptions, aliases, source text units, relationships and community summaries.
 
-[Modular Programming: Benefits, Challenges, and Modern Applications](https://images.openai.com/static-rsc-4/HpN0JlxiprsXS0tGVSs1Brgp5R_97MJ-7W-x5T_3Q9fPYW9YAvujAuK-FhUh7ElYxKl3ftZw23MMFhHElgnjUceQCu9g-MSoioHzlHWkTGc1ClaavoLFsqi_sXinPSYtY8QX0MtJhL1BFIs2sstQukWJt7quFt76FAN8gYf4914?purpose=inline)
+The main recommendation is to benchmark at least two embedding paths rather than assume that one general-purpose model will be optimal for every workload:
 
-**A. Codebase indexing**
+- A general-purpose multilingual text embedding model for documents and graph-related text.
+- A code-specialised embedding model for source-code retrieval, subject to a local benchmark proving its value.
 
-Finding functions, classes, implementations, dependencies, usages and relevant code from natural-language questions.
+The graph itself remains structured data. Embeddings support semantic candidate discovery; they do not replace entity resolution, typed relationships or graph traversal.
 
-Primary concern: semantic code retrieval, symbol retrieval and cross-file relationships.
+## 2. Hardware and baseline
 
-[Cerebro Dynamics — Software & Technology](https://images.openai.com/static-rsc-4/UqpSFFtDNK6E4bB1qg1VOvVReT0EcZJzindhH-JCbFkUCkhf5BGjh3TdVV37Igj_PuHVEN7xjadKy5qR72gu8_wjVdEOBzUD6GTAbTLbo9Kf3-sdz1En3-__CKan9kMvFqSUjVqqbs_p130fHwSNj6A8oEmMs9LEvalF3wYg_JM?purpose=inline)
+The machine and current deployment are described in the companion note:
 
-**B. Knowledge and GraphRAG**
+| Component | Current setup |
+|---|---|
+| CPU | Intel i5-14400F |
+| RAM | 64 GB DDR4-2133 |
+| GPU | GTX 1070, 8 GB VRAM, Pascal / compute capability 6.1 |
+| Serving | Ollama in Docker |
+| Current model | `nomic-embed-text`, 768 dimensions |
+| Current use | RAG-style semantic search |
 
-Finding related concepts, entities, documents, relationships, facts and community summaries.
+Important inherited constraints from the serving note:
 
-Primary concern: semantic similarity, entity resolution, terminology and contextual relevance.
+- Treat the Pascal CUDA compatibility path as a deployment constraint. Pin a known-working CUDA/runtime and container combination rather than assuming the newest image will support the GTX 1070.
+- TEI and vLLM GPU support are not suitable for this Pascal card according to the original investigation. TEI remains a possible CPU-serving option.
+- The 8 GB VRAM budget may also be needed by the local generative model. Benchmark embeddings both in isolation and while that model is active.
+- No local throughput benchmark has yet been run. All performance expectations should therefore be treated as hypotheses until measured on this machine.
 
-I'd avoid assuming one model will be optimal for both.
+## 3. Workloads should be evaluated separately
 
-There is also a third distinction worth making:
+| Workload | Typical query | Retrieval unit | Main concern |
+|---|---|---|---|
+| Text retrieval | “Where is the deployment process explained?” | Paragraph / document chunk | Semantic relevance and terminology |
+| Code retrieval | “Find the retry logic for failed HTTP calls” | Function, method, class or module | Ranking the correct symbol or implementation highly |
+| Entity retrieval | “Find the service that owns billing” | Entity description / alias | Entity matching, aliases and disambiguation |
+| Relationship retrieval | “What depends on the event processor?” | Graph edge and neighbouring nodes | Structured traversal and relationship semantics |
+| Community/global retrieval | “What are the main architectural themes?” | Community report / summary | Coverage of high-level concepts |
 
-| Retrieval workload         | What needs to be retrieved                                                  |
-| -------------------------- | --------------------------------------------------------------------------- |
-| Natural-language retrieval | Documents, paragraphs, explanations                                         |
-| Code retrieval             | Functions, classes, code snippets                                           |
-| Graph retrieval            | Entity descriptions, relationship descriptions, communities and source text |
+These are related workloads, but they are not interchangeable. In particular, code retrieval often benefits from a specialist encoder and lexical retrieval, while GraphRAG needs both semantic retrieval and structured graph operations.
 
-The third workload doesn't necessarily require a third embedding model. It requires a different indexing and retrieval strategy.
+## 4. Model shortlist
 
-# **2. My proposed model shortlist**
+The following is a deliberately small shortlist. Model-card facts are included to guide testing, not to predict local speed or quality. Model benchmark numbers should not be compared across unrelated benchmark suites as if they were a single leaderboard.
 
-Your note recommends Qwen3-Embedding-0.6B as the primary model. I agree with using it as the initial challenger to Nomic.
+### 4.1 General-purpose text and knowledge
 
-However, there is another model worth adding to the investigation: Papr's code-specialised 0.6B model.
+| Model | Parameters | Output dimensions | Maximum input | Licence / format notes | Role in the test |
+|---|---:|---:|---:|---|---|
+| `nomic-embed-text-v1.5` | 137M | 768 | 8,192 | Existing Ollama baseline | Control; preserve current results for comparison |
+| `Qwen3-Embedding-0.6B` | 0.6B | Up to 1,024; configurable dimensions | 32K | Apache 2.0; GGUF distribution available | Primary general-purpose challenger |
+| `EmbeddingGemma-300M` | 300M | 768; MRL options include 512/256/128 | 2,048 | Google Gemma licence; review its terms for the intended use | Smaller/short-context efficiency comparator |
+| `snowflake-arctic-embed-m-v2.0` | 305M | 768 | 8,192 | Apache 2.0, per the original investigation | Optional alternative if longer input than Gemma is useful |
 
-Here's the shortlist I'd actually test.
+**Initial preference: Qwen3-Embedding-0.6B.** The model card lists 100+ languages, a 32K context window, up to 1,024 output dimensions, Matryoshka Representation Learning (MRL), and instruction-aware use. It is a useful candidate for a mixed technical corpus, but should still be tested against Nomic on the actual documents and queries.
 
-## **General-purpose text and knowledge**
+**Efficiency control: EmbeddingGemma-300M.** Its 2,048-token limit is materially shorter than Qwen3's. It is worth testing for compact chunks and CPU-friendly operation, but is a weaker fit if the pipeline depends on long input segments.
 
-[Yatian Pang](https://images.openai.com/static-rsc-4/fjRwpS9EkbyertvWvwd_nwQpq_DUJRioUc1wHveDlpOnhvZ5DgIdYokEotZ3l7Yet04MQPZrKW-vwOW-UwjJY9ZDTiTpqnS6xswJeY_DIwnCe5blkFHlEVqMJkphToFhIB3nUmjSuQxAFQoB_-2dhCnRvpX2zRergkNajdcOrC0?purpose=inline)
+### 4.2 Code retrieval
 
-**Qwen3-Embedding-0.6B**
+| Model | Parameters | Output dimensions | Maximum input | Licence / runtime notes | Role in the test |
+|---|---:|---:|---:|---|---|
+| `Qwen3-Embedding-0.6B` | 0.6B | Up to 1,024 | 32K | Apache 2.0; GGUF available | General-purpose baseline for code queries |
+| `papr-embed-code-1-0.6b` | 0.6B | 1,024 | 8,192 | Apache 2.0; ONNX export; FastEmbed / ONNX Runtime path | First specialist code candidate |
+| `jina-code-embeddings-0.5b` | 494M | 896 | 32K | CC-BY-NC-4.0; GGUF available | Optional specialist challenger; licence is non-commercial |
 
-First choice to test
+**Initial preference: benchmark Papr Code against the unmodified Qwen3 model.** Papr describes its model as Qwen3-Embedding-0.6B further trained for code retrieval. Its model card provides an ONNX int8 export and FastEmbed-compatible path, which makes it an interesting CPU-side candidate when the GTX 1070 is occupied by a generative model.
 
-0.6B parameters · 1024 dimensions · 32K context
+There are two important qualifications:
 
-This would be my primary candidate for general RAG, knowledge retrieval and GraphRAG. Supports multilingual retrieval, code retrieval and configurable embedding dimensions. It also supports task-specific instructions.
+- Papr explicitly describes the model as code-focused, not a general-purpose upgrade. The model card reports weaker or flat results on some non-code tasks compared with its Qwen3 base model.
+- Its published CoIR evaluation is substantially in-domain: the model card says the training data included the training splits of the CoIR tasks. Treat the published score as a useful implementation reference, not as a clean zero-shot comparison against unrelated models.
 
-Sources: [Model card](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF?hardware=gtx-1070\&utm_source=chatgpt.com) · [Qwen technical overview](https://qwenlm.github.io/blog/qwen3-embedding/?utm_source=chatgpt.com)
+Jina Code Embeddings is a useful optional GGUF candidate if its licence is compatible with the intended use. The published licence is CC-BY-NC-4.0, so it should not be selected for commercial use without resolving those terms.
 
-[Unveiling the Potential of Gemma as Open Source LLM | by JOAN SANTOSO | Medium](https://images.openai.com/static-rsc-4/6_Yhk3Zv4h4NhQuSP3c1gBJyIZ2cLX04ZyD6T7SkeWVk-UDSHc6-yW-S0Vmmu0dt6FKfvjXmwxxlxHiVBTKtkCJTkXKXgTgTT72iFlAZrwalNci8IDPdmmYZSPgJZmouQrN7nB12f2UoOILp48vPgGiKeqfJOvf3Z90JC3Lfa4w?purpose=inline)
+### 4.3 Shortlist to start with
 
-**EmbeddingGemma-300M**
+Avoid testing every model at once. The first useful matrix is:
 
-Efficiency comparator
+| Use case | Baseline | Challenger |
+|---|---|---|
+| Text RAG | Nomic | Qwen3 0.6B |
+| Knowledge / graph text | Nomic | Qwen3 0.6B |
+| Code search | Qwen3 0.6B | Papr Code 0.6B |
+| Small-model efficiency | Nomic | EmbeddingGemma 300M |
 
-300M parameters · 768 dimensions · 2048 context
+Add Arctic Embed or Jina only if the first results leave a specific unresolved question.
 
-Interesting because it offers a smaller footprint, has a GGUF distribution and works with llama.cpp and Ollama. I'd use it to establish how much quality you're sacrificing for a smaller and potentially faster model.
+## 5. Indexing and chunking strategy
 
-Sources: [GGUF model](https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF/tree/main?utm_source=chatgpt.com) · [Ollama instructions](https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF?local-app=ollama\&utm_source=chatgpt.com)
+Model comparisons are only meaningful if chunking and input preparation are controlled. Conversely, chunking should later be tested as an independent variable because it can have a large effect on retrieval quality.
 
-[Snowflake Appoints Brian Robins as Chief Financial Officer](https://images.openai.com/static-rsc-4/Bvdybh1yaHlo1v9mIoYDM_Xkd8pcRlvNxQnkiF-PQIpvVjjtumr3JmAe-iS8ql_9FAitDH4J218eZl7eQ_LKvLXWuCikC6ncYvcl5qhPPZFcrHxx1tm4fJXAiioomxKugBy49qw8qq-2qVEcP_vq1N7tDPMmVwHTNUBHohWzD0w?purpose=inline)
+### 5.1 Text and documentation
 
-**Snowflake Arctic Embed M v2.0**
+Start with three target chunk sizes, measured in tokens:
 
-305M parameters · 768 dimensions · 8192 context
+- 256 tokens — more precise retrieval, potentially less surrounding context.
+- 512 tokens — a practical middle point.
+- 1,024 tokens — more context per match, potentially less precise matching.
 
-Keep this as an optional third general-purpose benchmark, particularly if longer document chunks and staying with a 768-dimensional schema are important.
+Use consistent overlap and preserve headings, section titles, source path and document metadata. Avoid splitting tables, code blocks or structured lists in ways that destroy their meaning.
 
-One important point about compatibility: having two embedding models that both output 768 dimensions does NOT make their vector spaces interchangeable. Changing models requires re-embedding the corpus, even when the dimensions stay the same.
+### 5.2 Code
 
-## **Code-specific retrieval**
+Prefer syntax-aware chunks to arbitrary fixed-size windows. A practical starting hierarchy is:
 
-This is where I'd introduce a separate model comparison.
+- Function or method as the primary retrievable unit.
+- Class or type as a larger contextual unit.
+- Module/file summary for broader context.
+- Include symbol name, language, file path, enclosing type, imports and docstrings/comments as metadata or carefully constructed context.
 
-[Apple](https://images.openai.com/static-rsc-4/A7hRnzQmYHFmsKk9yQq0zS5dvs5H7PtO7R0NI1BYQMbW82sPOGLeB22Vg9mGGmRmlYpk8l-8fCLOE5kEzddsKqv7DHNr_RWBNW9BHl699Y8MwZDALdhAP8BbVMtFOZX---xnsfMKkPcDsO5VpEfXH7SSAnnRXp6qg5vod-pj74M?purpose=inline)
+Keep the original source span and line range so the retriever can return precise locations. Consider parent-child retrieval: retrieve the relevant function, then supply the containing class or module to the downstream model.
 
-**Papr Embed Code 1 – 0.6B**
+Do not rely on embeddings alone for identifiers. Combine vector retrieval with lexical search (exact symbol names, filenames, error strings and other identifiers) and, where available, language-server or AST-based symbol lookup.
 
-Interesting new candidate
+### 5.3 Graph and ontology content
 
-0.6B parameters · 1024 dimensions · 8192 context
+Keep graph-native data structured and embed selected textual representations:
 
-Fine-tuned from Qwen3-Embedding-0.6B specifically for code retrieval. Supports natural-language-to-code, code-to-code and SQL retrieval.
+| Collection | Suggested embedded content | Notes |
+|---|---|---|
+| `documents` | Original text units / chunks | Preserve source references and provenance |
+| `entities` | Canonical name, aliases and concise description | Use a separate entity-resolution process after candidate retrieval |
+| `communities` | Community summaries / reports | Useful for broad or global questions |
+| `code` | Functions, methods, classes and module summaries | Use the code encoder and code-aware chunking |
+| `relationships` (optional) | A textual rendering of selected typed edges | Supplement graph traversal; do not make vectors the source of truth for edges |
 
-Apache 2.0, with ONNX and FastEmbed support. This makes it particularly interesting for your CPU-serving experiments.
+For example, an edge can be rendered as `Service A --depends_on--> Database B: short relationship description`. Keep its source edge ID, type, direction, properties and provenance in graph storage.
 
-The important catch: its model card reports that it is flat to worse than the original Qwen3 on non-code retrieval. It should therefore be evaluated as a specialist rather than a replacement for your general-purpose model.
+Microsoft GraphRAG's documentation illustrates why these representations should remain distinct: local search combines graph entities, related text units and community reports, while global search uses community reports to reason over the corpus as a whole. An embedding model assists with candidate selection; graph traversal and the query strategy do the rest.
 
-Sources: [Model card and evaluation](https://huggingface.co/papr-ai/papr-embed-code-1-0.6b?utm_source=chatgpt.com) · [Release details](https://www.papr.ai/blog/introducing-papr-embed-schema-native?utm_source=chatgpt.com)
+## 6. Benchmark methodology
 
-[SEA-HELM Leaderboard](https://images.openai.com/static-rsc-4/JgRK0qmmAgRid43nlQeA1luNw-YcaJAUynGocfpbB5iV_0-V5Ungri2CU9qmZko-56JsKV_N_1MVEDw6G8kMOLIbbBWSA-O7YPuDyudXZC0Z_UN1TfqMjV2Ii9cJEfZ7YdORSIgxAuWW8Yxp1BDJt8a8fnvaGmmou1Avuz8DoeE?purpose=inline)
+The goal is to create a repeatable local benchmark, not a one-off timing test.
 
-**Jina Code Embeddings 0.5B**
+### 6.1 Build labelled query sets
 
-0.5B parameters · 896 dimensions · 32K maximum context
+Create a small but representative evaluation set for each workload. An initial target is around 100 queries per workload, but a smaller manually labelled set is acceptable to get started.
 
-Another useful candidate because a GGUF version exists for llama.cpp. Supports different code retrieval tasks and task-specific instructions.
+For each query, record one or more relevant items (document IDs, symbol IDs, entity IDs, community report IDs). Include:
 
-Licensing caveat: the model uses CC-BY-NC-4.0, so check the restrictions before using it commercially.
+- Natural-language questions using domain-specific terminology.
+- Exact identifier and filename lookups.
+- Synonyms, abbreviations and aliases.
+- Queries phrased differently from the source text.
+- Code-to-code and natural-language-to-code queries.
+- Graph questions that need a relationship or more than one hop.
 
-Source: [Jina Code model card](https://huggingface.co/jinaai/jina-code-embeddings-0.5b-GGUF?local-app=lemonade\&utm_source=chatgpt.com)
+Keep a held-out query subset for final comparison. Do not tune prompts, chunking and model-specific instructions against the entire test set and then report the same set as an unbiased result.
 
-I'd also benchmark the unmodified Qwen3-Embedding-0.6B on code. That gives you a useful controlled comparison: the general-purpose base model versus a model fine-tuned for code retrieval.
+### 6.2 Quality metrics
 
-**My initial model matrix:**
+Report metrics separately for each workload:
 
-| Workload        | Baseline   | Challenger          |
-| --------------- | ---------- | ------------------- |
-| Text RAG        | Nomic      | Qwen3 0.6B          |
-| Knowledge graph | Nomic      | Qwen3 0.6B          |
-| Code indexing   | Qwen3 0.6B | Papr Code 0.6B      |
-| Efficiency      | Nomic      | EmbeddingGemma 300M |
+| Metric | Interpretation |
+|---|---|
+| Recall@10 | Whether relevant results appear within the first ten |
+| MRR@10 | How high the first relevant result is ranked |
+| nDCG@10 | Ranking quality when there are multiple graded relevant results |
 
-This is enough to get meaningful results without turning benchmarking into a large infrastructure project.
+For code search, pay particular attention to MRR and whether the correct function or symbol is in the first few results. For GraphRAG, also measure entity match accuracy, relationship retrieval, supporting-text retrieval and end-to-end answer grounding.
 
-# **3. How to actually find the sweet spot**
+Do not use a generated answer's fluency as a proxy for retrieval quality. Evaluate the retrieved candidates separately from the downstream LLM answer.
 
-This is probably the most important part.
+### 6.3 Serving and resource metrics
 
-I would establish a local benchmark using your actual data rather than relying primarily on MTEB scores.
+Record the following for every model/runtime combination:
 
-MTEB is useful for filtering candidates, but your codebase and knowledge graph will have different terminology, chunking, query patterns and retrieval requirements.
+- Cold model-load time and warm-up time.
+- Single-item latency and batch latency.
+- p50 and p95 request latency.
+- Documents/sec and input tokens/sec during bulk indexing.
+- Sustained throughput at concurrency 1, 4 and 8.
+- CPU utilisation, RAM use, GPU utilisation and peak VRAM.
+- Throughput and latency while the local generative model is active.
 
-## **Step 1: Create a representative test corpus**
+Run at least one bulk-indexing test and one interactive-query test. Use the same input set and token budget when comparing runtimes. Repeat runs and record model revision, quantisation, batch settings, runtime version and CUDA/container version.
 
-Make three datasets.
+### 6.4 Dimension test
 
-**Dataset A – Codebase**
+Qwen3 supports MRL output dimensions. After selecting a promising model, compare 512, 768 and 1,024 dimensions on the same labelled queries. Re-embed the corpus for each dimension and build a separate index.
 
-Choose a representative selection of your source code and construct queries such as:
+Approximate raw float32 vector storage for one million vectors:
 
-- Where is authentication handled?
-- Find the implementation responsible for retrying failed requests.
-- Which functions call this particular method?
-- Find another implementation of this interface.
-- Where is the database connection pool configured?
-- Find the code that handles a particular exception.
+| Dimensions | Raw vector storage |
+|---:|---:|
+| 256 | 1.02 GB |
+| 512 | 2.05 GB |
+| 768 | 3.07 GB |
+| 1,024 | 4.10 GB |
 
-Include some identifier-based and code-to-code queries as well.
+These figures exclude vector-index overhead, metadata, replication and database storage overhead. Lower dimensions may reduce storage and search cost, but retrieval quality must be measured rather than assumed.
 
-**Dataset B – Text and documentation**
+## 7. Serving options
 
-Include:
+### 7.1 Keep Ollama as the baseline
 
-- Technical documentation.
-- Markdown notes.
-- Architecture decisions.
-- Configuration files.
-- Design documents.
-- Long-form explanations.
-- Questions involving acronyms and domain-specific terminology.
+Ollama remains the easiest reference point because it is already deployed. Test its native embedding endpoint with single inputs and batched arrays, then test multiple concurrent clients. Record the actual client request pattern: some consumers may send one request per chunk and accidentally prevent effective batching.
 
-**Dataset C – Knowledge graph**
+Do not assume the serving engine is the bottleneck before measuring it.
 
-Include representative:
+### 7.2 llama.cpp for GGUF models
 
-- Entity descriptions.
-- Entity aliases.
-- Relationship descriptions.
-- Source text units.
-- Community summaries.
-- Questions involving multi-hop relationships.
+`llama-server` is the primary dedicated GPU-serving candidate for GGUF embeddings on the GTX 1070. Its current server documentation describes an OpenAI-compatible `/v1/embeddings` endpoint, pooling options including `last`, configurable parallel slots and continuous batching.
 
-The important thing is to have queries with known relevant results.
+Model-specific pooling is important. For example, the Papr Code model card specifies last-token pooling and L2 normalisation. Confirm the pooling expected by each model and validate returned vectors against its reference implementation before building a large index.
 
-I'd initially aim for approximately 100 test queries per workload, with manually identified relevant documents, chunks, symbols or graph entities.
+The original serving note identifies a Pascal-compatible CUDA build as a constraint. Pin the known-working image/toolchain and validate the server on this machine; do not assume a current upstream image will retain Pascal support.
 
-Keep some queries out of any prompt-tuning or model-specific experimentation so that you're testing generalisation rather than memorisation.
+### 7.3 FastEmbed / ONNX for CPU code embeddings
 
-## **Step 2: Fix the chunking strategy**
+Papr Code's ONNX export offers a promising way to run code embeddings without occupying GPU memory. The model card documents an int8 ONNX export of approximately 1.12 GB and FastEmbed compatibility. Treat the published speed and quality data as reference information, not a prediction for the i5-14400F; measure locally.
 
-This is a critical variable.
+FastEmbed is a library rather than a complete standalone service. If a consumer needs HTTP, wrap the library in a small local service or route it through a common embedding gateway.
 
-You don't want to conclude that one embedding model is better simply because it happened to receive better input chunks.
+### 7.4 Common API / routing layer
 
-For text, test a few chunk sizes:
+Expose a stable internal interface with separate model identifiers, for example:
 
-| Experiment | Chunk target |
-| ---------- | ------------ |
-| Small      | 256 tokens   |
-| Medium     | 512 tokens   |
-| Large      | 1024 tokens  |
+- `text-general-v1` → selected general-purpose text encoder.
+- `code-search-v1` → selected code-specialist encoder.
 
-These are initial experiments, not universally optimal sizes.
+The routing layer should centralise batching, queue limits, request tracing, model revision metadata and health checks. Keep query and document embedding instructions consistent with each model's intended usage.
 
-For code, don't just split every N tokens.
+Store the model name, exact revision, dimensions, preprocessing/template version and chunker version with the index metadata. A model change, instruction-template change or dimension change should be treated as a re-indexing event. Equal vector dimensions do not make embeddings from different models compatible.
 
-I'd use AST-aware or language-aware chunking:
+## 8. Proposed architecture
 
-- Function/method as the basic unit.
-- Class as a larger contextual unit.
-- Module/file summaries for broader context.
-- Docstrings and comments included.
-- Symbol names, file paths and language stored as metadata.
+```text
+Code indexer ─────────┐
+Text / RAG app ────────┼──> Embedding API / router
+GraphRAG app ─────────┘          │
+                                ├── GPU: llama.cpp / GGUF
+                                │      └── General-purpose encoder
+                                │
+                                └── CPU: FastEmbed / ONNX
+                                       └── Code-specialist encoder
 
-You can also test parent-child retrieval: retrieve a function, but provide its enclosing class or module to the downstream LLM.
+Retrieval stores:
+  documents   – general-purpose vectors
+  entities    – general-purpose vectors + graph IDs
+  communities – general-purpose vectors
+  code        – code-specialist vectors + symbol metadata
 
-For GraphRAG, preserve logical text-unit boundaries and entity descriptions independently.
-
-## **Step 3: Measure retrieval quality**
-
-I would use three primary metrics.
-
-| Metric     | What it tells you                            |
-| ---------- | -------------------------------------------- |
-| Recall\@10 | Did the right result appear in the first 10? |
-| MRR\@10    | How high was the first relevant result?      |
-| nDCG\@10   | How well were all relevant results ranked?   |
-
-For code search, MRR is particularly useful. Finding the right function at position 1 rather than position 10 can make a considerable difference.
-
-For GraphRAG, separately measure:
-
-- Relevant entity retrieval.
-- Correct relationship retrieval.
-- Relevant source-text retrieval.
-- Community-summary retrieval.
-- End-to-end answer quality and grounding.
-
-This separation matters because GraphRAG involves more than vector similarity. Microsoft's implementation, for example, distinguishes local search using entities and text units from global search using community summaries.&#x20;
-
-[image](https://www.google.com/s2/favicons?domain=https://microsoft.github.io\&sz=32)
-
-GraphRAG+2
-
-
-
-## **Step 4: Measure the actual serving performance**
-
-I would record these measurements for every candidate.
-
-| Measurement           | Why it matters                      |
-| --------------------- | ----------------------------------- |
-| Model loading time    | Operational overhead                |
-| Single-query latency  | Interactive search                  |
-| Batch throughput      | Initial indexing                    |
-| Concurrent throughput | Multiple applications               |
-| CPU utilisation       | CPU bottlenecks                     |
-| GPU utilisation       | Actual GPU benefit                  |
-| VRAM consumption      | Competition with local LLM          |
-| RAM consumption       | Overall system pressure             |
-| Tokens/sec            | More meaningful than docs/sec alone |
-
-Run tests at concurrency 1, 4 and 8, and vary batch sizes.
-
-Measure both:
-
-1. Bulk indexing, where throughput matters.
-2. Interactive retrieval, where p95 latency matters.
-
-Also test while another local LLM is running.
-
-That last test is important with your 8GB GTX 1070. The fastest embedding configuration in isolation might not be the best configuration when your actual AI applications are running simultaneously.
-
-# **4. Serving architecture: Ollama versus llama.cpp versus CPU**
-
-Your existing note makes a good observation: Ollama is convenient, but its request handling can become a bottleneck under concurrent embedding loads.
-
-The important thing is to establish whether that actually affects your workload.
-
-I'd retain Ollama as the baseline and benchmark it against a dedicated llama.cpp server.
-
-**Proposed serving architecture**
-
-**Embedding consumers**
-
-Code indexer · Text RAG · GraphRAG · Knowledge graph application
-
-**Embedding API / routing layer**
-
-Model selection · Batching · Queueing · Metrics
-
-**GPU**
-
-llama.cpp server
-
-GGUF general embeddings
-
-**CPU**
-
-FastEmbed / ONNX
-
-Specialist code embeddings
-
-**Separate vector collections**
-
-Text · Code · Entities · Community summaries
-
-### **My preferred serving candidates**
-
-**1. llama.cpp**
-
-Best starting point for your GGUF embedding models.
-
-It provides an OpenAI-compatible embeddings endpoint, and dedicated embedding support.&#x20;
-
-[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
-
-GitHub+1
-
-
-
-For Qwen3, the model's documented usage includes last-token pooling.
-
-For example, the basic server invocation is:
-
-```
-llama-server \
-  -hf Qwen/Qwen3-Embedding-0.6B-GGUF:Q8_0 \
-  --embedding \
-  --pooling last
+Graph database remains authoritative for nodes, edges, types and provenance.
 ```
 
-Your Docker build should retain the Pascal-compatible CUDA toolchain discussed in your note. In particular, keep the CUDA 12.9 constraint in mind.&#x20;
+This is a target to test, not a requirement to deploy immediately. Initially it may be simpler to run both candidate models in one-off benchmark scripts and introduce a router only after the winning choices are clear.
 
-embedding-serving.md
+## 9. Recommended experiment sequence
 
+1. **Establish the baseline.** Run the current Nomic/Ollama configuration against fixed text, code and graph query sets. Record retrieval quality and serving metrics.
+2. **Compare general encoders.** Re-run the same text and graph cases with Qwen3-Embedding-0.6B. Add EmbeddingGemma as an efficiency comparison if useful.
+3. **Compare code encoders.** Compare Qwen3-Embedding-0.6B with Papr Code 0.6B. Keep chunking and query set fixed, and use the specialist model's documented query instruction format.
+4. **Compare runtimes.** For the same compatible GGUF model, compare Ollama and llama.cpp. Test batch and concurrency effects. Compare Papr ONNX on CPU separately.
+5. **Tune chunking.** Only after initial model comparisons, test text chunk sizes and AST-aware code chunking.
+6. **Tune dimensions.** Compare Qwen3 at 512, 768 and 1,024 dimensions, including index size and search latency.
+7. **Run realistic contention tests.** Repeat indexing and interactive queries while the local generative model is using the GPU.
+8. **Choose per workload.** Select the smallest/fastest model that meets the retrieval-quality target for each workload, rather than choosing a universal winner.
 
+## 10. Initial recommendation
 
-**2. Ollama**
+The working hypothesis is:
 
-Keep your current setup and use it as the benchmark reference.
+| Component | Candidate to test first | Reason |
+|---|---|---|
+| Text and knowledge embeddings | Qwen3-Embedding-0.6B Q8 GGUF | Strong general-purpose candidate; long context, configurable dimensions and instruction-aware usage |
+| Code embeddings | Papr Code 0.6B ONNX int8 | Code-specialised and offers a CPU execution path |
+| Small-model comparison | EmbeddingGemma-300M | Tests whether a smaller encoder is sufficient for short chunks |
+| GGUF server | llama.cpp | Dedicated embedding endpoint and batching controls; Pascal build must be validated |
+| Existing reference | Nomic through Ollama | Baseline for quality and operational simplicity |
+| Retrieval | Dense + lexical for text/code; graph traversal for graph relations | Avoids relying on dense vectors for exact identifiers or structured edges |
 
-Test:
+The first three questions to answer are:
 
-- Single requests.
-- Array/batch requests.
-- Concurrent clients.
-- Indexing and query workloads running simultaneously.
+1. Does Qwen3 materially improve retrieval over Nomic on the actual documents and graph text?
+2. Does Papr Code materially improve code search over Qwen3, enough to justify a second model and index?
+3. Does llama.cpp provide a measurable advantage over Ollama at the real concurrency and batch sizes used by the indexers?
 
-Don't assume that replacing Ollama automatically yields a large gain. Your note correctly acknowledges that there is no direct Pascal-specific Ollama versus llama.cpp benchmark.
+No local benchmark has yet answered these questions. The recommendation is therefore a test plan and initial hypothesis, not a claim that the proposed combination has already been proven fastest or most accurate on this machine.
 
-embedding-serving.md
+## 11. Sources and further reading
 
-**3. FastEmbed / ONNX**
+### Companion research
 
-This is where Papr Code gets interesting.
+- [`embedding-serving.md`](embedding-serving.md) — original December 9, 2026 investigation of Ollama alternatives, Pascal support and serving constraints.
 
-Its model repository provides an ONNX version compatible with FastEmbed. This gives you a possible CPU execution path without depending on CUDA or llama.cpp GGUF compatibility.&#x20;
+### Model cards
 
-[image](https://www.google.com/s2/favicons?domain=https://huggingface.co\&sz=32)
+- [Qwen3-Embedding-0.6B — Hugging Face](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B)
+- [Qwen3-Embedding-0.6B-GGUF — Hugging Face](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF)
+- [EmbeddingGemma-300M — Hugging Face](https://huggingface.co/google/embeddinggemma-300m)
+- [Papr Embed Code 1 0.6B — Hugging Face](https://huggingface.co/papr-ai/papr-embed-code-1-0.6b)
+- [Jina Code Embeddings 0.5B — Jina](https://jina.ai/models/jina-code-embeddings-0.5b/)
 
-Hugging Face+1
+### Serving and GraphRAG
 
+- [llama.cpp server documentation](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
+- [Microsoft GraphRAG — query overview](https://microsoft.github.io/graphrag/query/overview/)
+- [Microsoft GraphRAG — local search](https://microsoft.github.io/graphrag/query/local_search/)
+- [Microsoft GraphRAG — global search](https://microsoft.github.io/graphrag/query/global_search/)
 
+---
 
-FastEmbed is primarily a library rather than a complete standalone server. You could wrap it in a small local HTTP service to offer a common interface to your consumers.
-
-**4. TEI**
-
-I would keep TEI as a CPU-serving alternative, not a GPU-serving candidate for your GTX 1070.
-
-Your research note identifies the Pascal compute capability as below TEI's supported GPU floor.&#x20;
-
-embedding-serving.md
-
-
-
-# **5. GraphRAG: one additional consideration**
-
-I think this deserves particular attention because you mentioned knowledge/ontology graphs.
-
-A common mistake is to treat the graph as just another collection of text documents.
-
-In reality, there are several distinct representations that benefit from different indexing strategies.
-
-For example:
-
-**Document / Source**
-
-**Text units**
-
-Original paragraphs, code and documentation
-
-**Entities**
-
-Names, aliases and descriptions
-
-**Relationships and ontology**
-
-Typed edges, properties, source references and provenance
-
-**Community summaries**
-
-Higher-level topics and connected concepts
-
-For your embedding infrastructure, I'd initially keep separate vector collections for:
-
-| Collection    | Embedded content                     |
-| ------------- | ------------------------------------ |
-| `documents`   | Original text units                  |
-| `entities`    | Entity descriptions and aliases      |
-| `communities` | Community summaries                  |
-| `code`        | Functions, classes and code snippets |
-
-I'd also retain relationship data in your graph database, rather than automatically embedding every edge.
-
-For semantic edge retrieval, you can experiment with a generated textual representation such as:
-
-`ServiceA --depends_on--> DatabaseB: description`
-
-However, entity resolution and graph traversal should still use actual graph structures and typed relationships.
-
-An important distinction: the embedding model helps retrieve semantically similar entities and descriptions. It does not, by itself, solve entity resolution, ontology construction or relationship extraction.
-
-Microsoft GraphRAG's indexing configuration explicitly supports embedding text units, entity descriptions and community content.&#x20;
-
-[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
-
-GitHub+1
-
-
-
-# **6. Don't overlook embedding dimensions**
-
-This is an opportunity to optimise storage without necessarily changing the underlying model.
-
-Qwen3 supports Matryoshka Representation Learning (MRL), meaning you can produce shorter embeddings from the model's representation.
-
-I'd test:
-
-**Qwen3 output dimension experiment**
-
-Approximate raw float32 storage for one million vectors, excluding index and metadata overhead.
-
-**256 dimensions**
-
-1.02 GB
-
-**512 dimensions**
-
-2.05 GB
-
-**768 dimensions**
-
-3.07 GB
-
-**1024 dimensions**
-
-4.10 GB
-
-Based on 4 bytes per dimension. Your actual database footprint will be higher.
-
-I'd compare 512, 768 and 1024 dimensions for the same model.
-
-Measure the retrieval quality change alongside index size and search latency.
-
-You might find that 768 dimensions gives almost all the retrieval quality of 1024 at a lower storage cost.
-
-Do not assume it does, though: measure it on your own test queries.
-
-# **7. What I would actually do on your machine**
-
-Here is the experiment sequence I'd follow.
-
-**Benchmark checklist**
-
-0/7 complete
-
-**1. Establish the baseline**
-
-Benchmark your existing Nomic/Ollama installation with fixed chunks and labelled queries.
-
-**2. Compare general models**
-
-Run Qwen3-Embedding-0.6B Q8 and EmbeddingGemma-300M Q8. Measure quality and throughput.
-
-**3. Compare code models**
-
-Run Qwen3 against Papr Code 0.6B ONNX int8. Optionally add Jina Code 0.5B GGUF.
-
-**4. Compare serving engines**
-
-Run the same GGUF model through Ollama and llama.cpp. Add CPU-only benchmarking.
-
-**5. Optimise dimensions and chunking**
-
-Test Qwen3 at 512, 768 and 1024 dimensions, then test chunk sizes and code-aware chunking.
-
-**6. Test realistic concurrency**
-
-Run code indexing and knowledge retrieval concurrently with your local LLM active.
-
-**7. Select the architecture**
-
-Choose the best quality/performance combination separately for code and text.
-
-# **8. My expected end-state architecture**
-
-Based on your hardware and intended consumers, this is where I'd initially aim:
-
-| Component               | Initial selection                              |
-| ----------------------- | ---------------------------------------------- |
-| General embeddings      | Qwen3-Embedding-0.6B Q8                        |
-| Code embeddings         | Papr Code 0.6B ONNX int8, subject to benchmark |
-| Lightweight alternative | EmbeddingGemma-300M                            |
-| GGUF serving            | llama.cpp                                      |
-| CPU inference           | FastEmbed / ONNX                               |
-| API contract            | OpenAI-compatible embeddings interface         |
-| Code retrieval          | Hybrid vector + lexical search                 |
-| Knowledge retrieval     | Dense + lexical search                         |
-| Graph retrieval         | Entity/vector search + graph traversal         |
-| Vector storage          | Separate collections per model/workload        |
-
-I would not introduce a reranker immediately. First establish how good the initial retrieval is. Later, test a small reranker on the top 20–50 candidates if the retrieval results are relevant but poorly ordered.
-
-Also, don't optimise purely around documents per second. Your actual experience will depend on the complete path from indexing through retrieval to the LLM.
-
-# **9. The three experiments I'd prioritise**
-
-If I were narrowing this down to the most informative initial experiments, I'd choose:
-
-Experiment 1
-
-**Is Qwen3 worth replacing Nomic?**
-
-Compare Nomic and Qwen3 0.6B using the same text chunks and query set, measuring Recall\@10, latency and throughput.
-
-Experiment 2
-
-**Does a dedicated code model actually improve code search?**
-
-Compare Qwen3 0.6B against Papr Code 0.6B. This is potentially the most interesting quality improvement for your codebase indexer.
-
-Experiment 3
-
-**Does moving from Ollama to llama.cpp make a meaningful difference?**
-
-Use the exact same model and workload. Measure throughput at concurrency 1, 4 and 8, both with and without your local LLM running.
-
-**My overall recommendation:** Start with a two-encoder architecture, not a single universal embedding model. Use Qwen3-Embedding-0.6B for text and knowledge retrieval, and evaluate Papr Code 0.6B for code retrieval. Use llama.cpp for the GGUF workload and CPU/ONNX for the specialist model. Keep Nomic as your control.
-
-The key is to make the decisions using your own retrieval-quality and throughput measurements, not leaderboard scores alone.
-
-A particularly useful next step would be to create a reproducible local benchmark harness for your i5-14400F / GTX 1070 setup, with a common test dataset and results recorded across models, dimensions, serving engines and concurrent workloads. That would turn this research note into an ongoing, repeatable way of evaluating future embedding models.
+**Research status:** No local benchmarks run yet. Model selection, runtime performance and the final two-encoder architecture remain to be validated on the i5-14400F / GTX 1070 machine.
