@@ -119,3 +119,15 @@ frontier; skip agentic harnesses); openai §6 + §9 is the full repeatable bench
 per workload, Recall@10 / MRR@10 / nDCG@10, held-out subset, chunking and MRL-dimension tuning,
 contention tests, 8-step sequence). This note's §4 recommendation is therefore explicitly a
 hypothesis for that plan, not a conclusion.
+
+**Phase-1 simplification (owner decision, 2026-12-20):** the model/chunking bake-off runs entirely
+on ollama — all candidates are in the library (`qwen3-embedding:0.6b` 639MB/32K ctx,
+`embeddinggemma:300m` 622MB/2K, `snowflake-arctic-embed2:568m` 1.2GB/8K; nomic already present).
+The llama-server arm is deferred, not deleted: it enters only if ollama's sequential queue shows up
+as a bottleneck at the indexer's real indexing concurrency. Papr Code stays in the ONNX/CPU arm
+(no official GGUF per openai §4.2); a DIY GGUF conversion is feasible (Qwen3-Embedding
+architecture) but pooling config would need validation — only worth it if the CPU-arm result
+justifies a GPU serving slot. Caveat: model query instructions (Qwen3's) are applied client-side by
+the eval harness, ollama does not add them. Discrepancy to resolve at pull time: §3 lists
+arctic-m-v2.0 as 305M/768-dim but ollama's tag is `arctic-embed2:568m`/1.2GB — check the HF card
+before comparing (uncertain which variant the tag maps to).
