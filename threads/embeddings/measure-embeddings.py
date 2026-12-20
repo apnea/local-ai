@@ -570,7 +570,11 @@ def workload_pools(corpus):
     return pools
 
 
-def score_all(corpus, golden, embedder):
+def score_all(corpus, golden, embedder, on_vectors=None):
+    """Score every workload; optionally hand the raw vectors to `on_vectors`
+    (corpus_id -> vector, and [(golden item id, query vector)]) so `--dump`
+    can persist them (schema vectors/1) — the persistence never changes the
+    embedding calls or the metrics."""
     corpus_ids = workload_pools(corpus)
     used = {item["workload"] for item in golden}
     for wl in sorted(used):
@@ -586,6 +590,11 @@ def score_all(corpus, golden, embedder):
         embedder.embed(flat),
     ))
     query_vecs = embedder.embed([item["query"] for item in golden], query=True)
+    if on_vectors is not None:
+        on_vectors(
+            corpus_vecs,
+            list(zip((item["id"] for item in golden), query_vecs)),
+        )
 
     per_item = {}
     for item, qvec in zip(golden, query_vecs):
@@ -617,6 +626,16 @@ def score_all(corpus, golden, embedder):
 
 
 def cmd_score(args):
+    # Dumps must stay native-width: truncation belongs to re-scoring a dump
+    # (ticket 09), and a truncated dump could never be re-widened. Checked
+    # before the embedder is built so the reason reported is the dump rule,
+    # not the embedder's own --truncate-dims rejection.
+    if args.dump and args.truncate_dims is not None:
+        raise SystemExit(
+            "score: --dump records native-width vectors (schema vectors/1) "
+            "— run it without --truncate-dims; truncation belongs to "
+            "re-scoring a recorded dump (ticket 09)"
+        )
     corpus_paths = args.corpus or [THREAD_DIR / "fixtures" / "corpus-fixture.json"]
     corpus = load_corpora(corpus_paths)
     golden, ratified = load_golden(args.golden)
@@ -624,7 +643,16 @@ def cmd_score(args):
     embedder = make_embedder(
         args.embedder, candidate=args.candidate, truncate=args.truncate_dims
     )
-    metrics = score_all(corpus, expanded_golden, embedder)
+    collected = {}
+
+    def collect_vectors(corpus_vecs, query_pairs):
+        collected["corpus"] = corpus_vecs
+        collected["queries"] = query_pairs
+
+    metrics = score_all(
+        corpus, expanded_golden, embedder,
+        on_vectors=collect_vectors if args.dump else None,
+    )
     record = {
         "schema": "results/1",
         "embedder": {"name": embedder.name, "params": embedder.params, "dims": embedder.dims},
@@ -639,6 +667,27 @@ def cmd_score(args):
         },
         "metrics": metrics,
     }
+    if args.dump:
+        # Dump writes never change the metrics (score_all's embedding calls
+        # are identical; the dump is derived after the fact).
+        vector_rows = [
+            {"record": "vector", "role": "corpus", "id": cid,
+             "vector": collected["corpus"][cid]}
+            for cid in sorted(collected["corpus"])
+        ]
+        vector_rows += [
+            {"record": "vector", "role": "query", "id": qid, "vector": qvec}
+            for qid, qvec in collected["queries"]
+        ]
+        write_corpus_jsonl(args.dump, {
+            "schema": "vectors/1",
+            "record": "provenance",
+            "embedder": {
+                "name": embedder.name, "params": embedder.params, "dims": embedder.dims
+            },
+            "corpus": record["corpus"],
+            "golden": record["golden"],
+        }, vector_rows)
     if mapping:
         record["golden_mapping"] = mapping
     line = json.dumps(record, indent=2)
@@ -1052,6 +1101,13 @@ def make_parser():
         "--truncate-dims", type=int, default=None,
         help="client-side MRL truncation target + renormalization "
              "(dimension sweep, ticket 09); ollama embedder only",
+    )
+    p_score.add_argument(
+        "--dump", type=Path, default=None,
+        help="also write the vectors here, native width (schema vectors/1:"
+             " provenance line, then one line per corpus id and per golden"
+             " query) so a later pass re-scores with no re-embedding"
+             " (tickets 08/09)",
     )
     p_score.add_argument("--out", type=Path, default=None, help="also write the results record here")
     p_score.set_defaults(func=cmd_score)

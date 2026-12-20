@@ -122,6 +122,92 @@ class ScoreOutFile(unittest.TestCase):
             self.assertEqual(json.loads(out.read_text()), json.loads(proc.stdout))
 
 
+class ScoreDump(unittest.TestCase):
+    """score --dump: persist native-width vectors (schema vectors/1, JSONL:
+    provenance line, then one line per corpus id and per golden query) so a
+    later pass re-scores the same vectors with no re-embedding (operator
+    decision 2026-12-21, tickets 08/09). CLI-driven, stub embedder, no
+    ollama."""
+
+    def dump_rows(self, dump_path):
+        lines = [
+            json.loads(line)
+            for line in dump_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        return lines[0], lines[1:]
+
+    @staticmethod
+    def l2(vector):
+        return math.sqrt(sum(v * v for v in vector))
+
+    def test_dump_writes_provenance_and_all_vectors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dump = Path(tmp) / "vectors.jsonl"
+            proc = run_cli("score", "--dump", str(dump))
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            provenance, rows = self.dump_rows(dump)
+            self.assertEqual(provenance["schema"], "vectors/1")
+            self.assertEqual(provenance["record"], "provenance")
+            self.assertEqual(provenance["embedder"]["name"], "stub")
+            self.assertGreater(provenance["embedder"]["dims"], 0)
+            self.assertEqual(provenance["corpus"]["sha256s"], [sha256(CORPUS)])
+            self.assertEqual(provenance["golden"]["sha256"], sha256(GOLDEN))
+            for row in rows:
+                self.assertEqual(row["record"], "vector")
+                self.assertIn(row["role"], ("corpus", "query"))
+                self.assertIsInstance(row["vector"], list)
+                self.assertTrue(row["vector"])
+                self.assertTrue(all(isinstance(v, (int, float)) for v in row["vector"]))
+                self.assertEqual(len(row["vector"]), provenance["embedder"]["dims"])
+            corpus_ids = {
+                item["id"] for item in json.loads(CORPUS.read_text())["items"]
+            }
+            golden_ids = [
+                item["id"] for item in json.loads(GOLDEN.read_text())["items"]
+            ]
+            corpus_rows = [r for r in rows if r["role"] == "corpus"]
+            query_rows = [r for r in rows if r["role"] == "query"]
+            self.assertEqual({r["id"] for r in corpus_rows}, corpus_ids)
+            # One vector per corpus id (pool duplication collapses) and one
+            # query-role vector per golden item, in golden file order.
+            self.assertEqual(len(corpus_rows), len(corpus_ids))
+            self.assertEqual([r["id"] for r in query_rows], golden_ids)
+            for row in rows:
+                self.assertAlmostEqual(self.l2(row["vector"]), 1.0, places=9)
+
+    def test_dump_is_byte_identical_on_rerun(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first = Path(tmp) / "first.jsonl"
+            second = Path(tmp) / "second.jsonl"
+            self.assertEqual(run_cli("score", "--dump", str(first)).returncode, 0)
+            self.assertEqual(run_cli("score", "--dump", str(second)).returncode, 0)
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+
+    def test_dump_does_not_change_metrics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dump = Path(tmp) / "vectors.jsonl"
+            plain = run_cli("score")
+            dumped = run_cli("score", "--dump", str(dump))
+            self.assertEqual(plain.returncode, 0, plain.stderr)
+            self.assertEqual(dumped.returncode, 0, dumped.stderr)
+            self.assertEqual(
+                json.loads(plain.stdout), json.loads(dumped.stdout)
+            )
+
+    def test_dump_refuses_truncation(self):
+        # Dumps must stay native-width: truncation belongs to re-scoring a
+        # dump (ticket 09); a truncated dump could never be re-widened.
+        with tempfile.TemporaryDirectory() as tmp:
+            dump = Path(tmp) / "vectors.jsonl"
+            proc = run_cli(
+                "score", "--dump", str(dump), "--truncate-dims", "4"
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("--dump", proc.stderr)
+            self.assertFalse(dump.exists())
+
+
 class UnimplementedSubcommands(unittest.TestCase):
     def test_unimplemented_subcommands_exit_2_with_note(self):
         # corpus is implemented (tests/test_corpus.py); time/report still stubs.
