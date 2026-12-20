@@ -77,16 +77,10 @@ _Avoid_: research note (that's the artifact a survey writes)
 **Reference row**:
 A model measured for comparison but not adoptable here (e.g. the cloud model that
 currently does the job locally-impossible); it sets the quality bar, never wins.
-_Avoid_: baseline (reserved for a thread's own starting config)
-
-**Incumbent**:
-The local stack currently doing a job by default; the setup a thread's **candidates**
-are trying to beat on quality or cost. Each **job** has its own incumbent — a box
-serves several jobs and thus several incumbents (e.g. the heavy serving stack, the
-embeddings server). Every incumbent also runs as a **reference row** in its own
-replacement thread; its serving definition lives in `docker-compose.yml` (or the
-equivalent), and the adopting thread's experiment log records why.
-_Avoid_: default, champion
+A thread trying to replace a stack that currently does a job must run that stack
+as a reference row — no replacing without measuring what's being replaced.
+_Avoid_: baseline (reserved for a thread's own starting config), incumbent (a thread
+need not have one; say "the current stack" or "the stack to beat" in prose)
 
 **Judge**:
 The model or human scoring output quality when checklists can't; blind where feasible.

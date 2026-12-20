@@ -8,8 +8,8 @@ NVIDIA GTX 1070 8GB (Pascal, sm_61), Linux + Docker.
 - `threads/` — one self-contained directory per **experiment thread** (see
   `GLOSSARY.md`): scripts, fixtures, experiment log, run dumps, conclusions all live
   together. Work on a thread starts from its `experiment-log.md`, not from this file.
-- `docker-compose.yml` — serving definitions for the **incumbents** (one service per
-  variant; incumbents are per-job, see GLOSSARY). The API key is read from `.env`
+- `docker-compose.yml` — serving definitions for the current stacks (one service per
+  variant). The API key is read from `.env`
   (`STRATA_API_KEY=...`, never committed). Why each flag is set: the adopting
   thread's `experiment-log.md` (thread index below).
 - `harness/` — shared quality-test instrument: the same coding task to a local stack
@@ -21,7 +21,7 @@ NVIDIA GTX 1070 8GB (Pascal, sm_61), Linux + Docker.
 - `docs/ops-gotchas.md` — GPU/model-serving gotchas; read before any engine or
   container work.
 - `GLOSSARY.md` — the vocabulary: thread, run label, experiment log, thread status,
-  incumbent, harness, candidate, judge.
+  harness, candidate, judge.
 
 ### Thread index
 
@@ -32,11 +32,11 @@ status / stopped-at / next in the same commit that changes a thread's log or sta
 |---|---|---|---|---|
 | `threads/inkling/` | closed | which engine flags speed up Inkling-2-Mini on this box | DFlash2 drafting forced on: chat +65%, code +160% vs baseline; all other knobs neutral | — (container removed; resurrectable via compose) |
 | `threads/qwen/` | closed | best Qwen4-35B-A3B config on this box | MTP drafter on + KV int8: write +17%, prefill −1.5% vs out-of-box | — |
-| `threads/lesson-author/` | active | sweet-spot local model for the teaching repo's lesson **Author** role | quick screens done (L2 incumbent 24/24 conformance; L4/L6 weak spec discipline or Polish; L5 fails the speed bar) | wire the blind judge; incumbent quick-wins (`DRAFT_VOCAB=latin`, `STRATA_ROUTE_TAIL_SKIP`); shortlist review |
+| `threads/lesson-author/` | active | sweet-spot local model for the teaching repo's lesson **Author** role | quick screens done (L2 current stack 24/24 conformance; L4/L6 weak spec discipline or Polish; L5 fails the speed bar) | wire the blind judge; quick-wins on the current stack (`DRAFT_VOCAB=latin`, `STRATA_ROUTE_TAIL_SKIP`); shortlist review |
 
 ## Containers and storage (durable facts)
 
-Compose defines the incumbent containers; start/stop sequences, health checks and
+Compose defines the current serving containers; start/stop sequences, health checks and
 smoke tests for a given stack live in the adopting thread's experiment log
 (currently `threads/qwen/experiment-log.md`). Generic mechanics that apply to any
 stack here:
