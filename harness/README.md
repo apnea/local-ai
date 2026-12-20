@@ -27,7 +27,8 @@ scores both blindly:
 | flatten-refactor | rewrite given buggy code to an exact contract: non-mutation, cycles vs shared subtrees, empty-container omission, non-str keys | 17/17 | 17/17 |
 
 **46/46 on both sides — full tie.** Raw answers, per-test output and verdicts in
-`harness/results/20261209T*-*/`; summary table in `harness/results/RESULTS.md`.
+`threads/qwen/runs/20261209T*-qwen-final/`; summary table in
+`threads/qwen/runs/harness-contests.md`.
 
 ## Observations
 
@@ -60,8 +61,8 @@ New contest = one task file in `harness/tasks/<task>.md` (with `expected_file` /
 `max_tokens` metadata) + one test suite in `harness/tests/<task>/tests.py`, then:
 
 ```
-harness/run-harness.sh <task> [--port 8080] [--container <name>] [--label L] [--mode single|agent]
+harness/run-harness.sh <task> --out threads/<thread>/runs [--port 8080] [--container <name>] [--label L] [--mode single|agent]
 ```
 
-Any OpenAI-compatible container on this host can be the local contestant; the summary
-table lives in `harness/results/RESULTS.md`.
+Any OpenAI-compatible container on this host can be the local contestant; results
+belong to the ordering thread — `--out` is required, the instrument keeps none.

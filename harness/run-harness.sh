@@ -13,9 +13,12 @@
 #                          agent  = full agentic loop, may run/fix its code
 #   --model PROVIDER/MODEL  model for the OpenCode agent      (default: opencode's configured model)
 #   --thinking on|off    local model thinking switch         (default off)
+#   --out DIR            destination for results; REQUIRED — results belong to the
+#                        ordering thread, e.g. --out threads/<thread>/runs (the
+#                        instrument keeps no results of its own)
 #
-# Results: harness/results/<UTC>-<task>-<label>/  (both answers, test output, VERDICT.md)
-#          + a summary line appended to harness/results/RESULTS.md
+# Results: <out>/<UTC>-<task>-<label>/  (both answers, test output, VERDICT.md)
+#          + a summary line appended to <out>/RESULTS.md
 set -euo pipefail
 
 TASK="${1:-}"
@@ -34,10 +37,12 @@ while [ $# -gt 0 ]; do
     --mode) MODE="$2"; shift 2;;
     --model) MODEL_FLAG=(--model "$2"); shift 2;;
     --thinking) THINKING="$2"; shift 2;;
+    --out) OUT="$2"; shift 2;;
     *) echo "unknown option: $1" >&2; exit 1;;
   esac
 done
-[ -n "$TASK" ] || { echo "usage: harness/run-harness.sh <task> [options]" >&2; exit 1; }
+[ -n "$TASK" ] || { echo "usage: harness/run-harness.sh <task> --out threads/<thread>/runs [options]" >&2; exit 1; }
+[ -n "${OUT:-}" ] || { echo "error: --out DIR is required (results belong to the ordering thread, e.g. --out threads/<thread>/runs)" >&2; exit 1; }
 TASK_FILE="$HOME/src/local-ai/harness/tasks/${TASK}.md"
 TESTS="$HOME/src/local-ai/harness/tests/${TASK}/tests.py"
 [ -f "$TASK_FILE" ] || { echo "no task file: $TASK_FILE" >&2; exit 1; }
@@ -63,7 +68,7 @@ print(json.load(open('/data/state/strata/launch/${PRESET}.json')).get('model_nam
 " 2>/dev/null)
 [ -n "$MODEL" ] || MODEL="qwen4-35b-a3b"
 
-RUNDIR="$HOME/src/local-ai/harness/results/$(date -u +%Y%m%dT%H%M%SZ)-${TASK}-${LABEL}"
+RUNDIR="${OUT%/}/$(date -u +%Y%m%dT%H%M%SZ)-${TASK}-${LABEL}"
 mkdir -p "$RUNDIR/local" "$RUNDIR/agent"
 echo "results: $RUNDIR  (task=$TASK  port=$PORT  container=$CONTAINER  mode=$MODE  model=$MODEL)"
 

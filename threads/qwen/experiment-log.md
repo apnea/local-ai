@@ -99,3 +99,10 @@ Resulting engine start line (ground truth, engine log): `--kv fp16 --max-context
 What mattered: **the MTP draft layer, once actually loaded** — it took (a) the installer building `mtp-rt` into the volume (`--mtp on` at setup; Docker's normal first start skips it), and (b) `STRATA_MTP_KEEP=1`, without which the engine's VRAM fit check silently drops the drafter on this 8GB card (~2.5–2.7 GiB free vs ~2.92 needed). KV int8 bought prefill +12% and a little decode. vram-reserve 256 enabled the fit; prefill 8192 did nothing here.
 
 Caveats: our shards hash `df7f699…` (Unsloth's post-sheet update) vs the sheet's `c70ce39…` pin; VRAM stays resident by design while the container runs (unload happens at `docker stop`, within the 120s grace). If a future engine update changes the fit math, re-check that the drafter still loads (look for `draft layer loaded` in the engine log).
+
+## Addendum: quality contest vs an OpenCode agent (2026-12-09)
+
+The final stack ran the shared harness (generic coding tasks, blind scoring against
+pre-written tests committed before generation): **rate-limiter 12/12, log-parse
+17/17, flatten-refactor 17/17 — tied with the OpenCode agent on all three.** Full
+dumps in `runs/20261209T*-qwen-final/`, summary table in `runs/harness-contests.md`.

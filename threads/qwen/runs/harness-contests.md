@@ -1,5 +1,9 @@
 # Quality contests: local Qwen4-35B-A3B (final config) vs OpenCode agent
 
+Produced by the shared instrument (`harness/run-harness.sh`, now at
+`../../harness/`); this file and the sibling run directories are the ordering
+thread's evidence — the instrument keeps no results of its own.
+
 All single-shot, temperature 0, identical task text, blind scoring against pre-written
 tests (tests committed before generation; sanity-checked against reference implementations).
 
