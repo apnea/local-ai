@@ -30,18 +30,18 @@ Labels are claimed here before use; the run dir + SETUP.md carry the specifics.
 
 | label | status | what it is |
 |---|---|---|
-| E0 | planned | baseline: **nomic-embed-text** via ollama — the stack being replaced, measured per the reference rule |
-| E1 | planned | candidate: **Qwen3-Embedding-0.6B**, no query instruction |
-| E2 | planned | candidate: **Qwen3-Embedding-0.6B**, client-side query instruction (prefix discipline arm) |
-| E3 | planned | candidate: **EmbeddingGemma-300M** |
-| E4 | planned | candidate: **snowflake-arctic-embed2:568M** (variant verified at preflight before scoring) |
+| E0 | run 2026-12-20 | baseline: **nomic-embed-text** via ollama — the stack being replaced, measured per the reference rule |
+| E1 | run 2026-12-20 | candidate: **Qwen3-Embedding-0.6B**, no query instruction |
+| E2 | run 2026-12-20 | candidate: **Qwen3-Embedding-0.6B**, client-side query instruction (prefix discipline arm) |
+| E3 | run 2026-12-20 | candidate: **EmbeddingGemma-300M** |
+| E4 | run 2026-12-20 | candidate: **snowflake-arctic-embed2:568M** (variant verified at preflight before scoring) |
 | E5+ | unclaimed | config variants from the chunk sweep and dimension sweep (tickets 08/09); timing runs reuse E0–E4 (the label names the config, not the run) |
 
 ## Iteration matrix
 
 | Step | Change | Status |
 |---|---|---|
-| E0–E4 | model bake-off, per-workload scores (tickets 06) | planned — GO gate |
+| E0–E4 | model bake-off, per-workload scores (ticket 06) | done 2026-12-20 — see Results |
 | E0–E4 | timing: bulk throughput (3 runs/config) + query latency p50/p95 at concurrency 1/4/8 (ticket 07) | planned — GO gate |
 | E-top2 | chunk-size sweep (ticket 08) | planned — GO gate |
 | E-winner | dimension sweep: MRL truncation 1024→768/512 + renormalization (ticket 09) | planned — GO gate |
@@ -49,7 +49,7 @@ Labels are claimed here before use; the run dir + SETUP.md carry the specifics.
 
 ## Results
 
-_(none yet for scoring — the `score` subcommand runs end-to-end on the bundled
+_(the ticket 06 bake-off results are below; earlier the `score` subcommand ran end-to-end on the bundled
 fixtures (`fixtures/`) with the stub embedder, and on the real frozen corpora
 with the stub as a seam check (ticket 03). The results-record schema it emits
 is `results/1`: embedder + dims, corpus/golden provenance (repo-relative
