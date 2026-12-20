@@ -1,5 +1,12 @@
 # AGENTS.md
 
+## Working a thread
+
+Read only what the thread needs: `GLOSSARY.md`, `docs/ops-gotchas.md` (before any
+run), and that thread's `experiment-log.md` (plus `HANDOFF.md` if one exists). The
+root `README.md` is a map to consult, not required reading; other threads' material
+is off-limits unless the thread references it.
+
 ## Agent skills
 
 ### Issue tracker
