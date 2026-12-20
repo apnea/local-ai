@@ -1,0 +1,8 @@
+{
+  "object": "list",
+  "data": [
+    {"object": "embedding", "index": 0, "embedding": [3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0]}
+  ],
+  "model": "nomic-embed-text",
+  "usage": {"prompt_tokens": 6, "total_tokens": 6}
+}

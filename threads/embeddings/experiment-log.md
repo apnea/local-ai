@@ -140,3 +140,45 @@ Open items carried into the next tickets:
   corpus is a point-in-time freeze of a live store, so a future re-export that
   changes a referenced unit's hash makes that golden item fail loudly (by
   design — re-draft or re-pin then).
+
+- **Ollama embedder client (ticket 04, GitHub issue #6)** — done, not yet run
+  against a live ollama (that is the ticket 06 GO gate; no models were loaded
+  here). The production embedder behind the internal seam is now in the
+  measure script: an ollama `/v1/embeddings` client (`OllamaEmbedder`) that
+  posts each batch as one request and returns one L2-normalized vector per
+  text, assembled by response index rather than list order. Config is per
+  candidate via `OLLAMA_CANDIDATES` (the label registry above): model tag,
+  expected native dims, base URL (default `http://127.0.0.1:11434/v1`).
+  `score --embedder ollama --candidate E2` selects it; `--truncate-dims N`
+  sets the client-side MRL truncation target with renormalization
+  (ticket 09's mechanism, implemented now so the sweep costs re-scoring
+  only). The seam gained a query role: `embed(texts, query=False)`; the stub
+  ignores it, and the E2 config carries Qwen3's client-side query prefix
+  (`Instruct: ...` + newline + `Query: `) applied to the query batch only,
+  documents unprefixed (per Qwen3's card; ollama adds no instructions,
+  survey §5). The instruction body ("Given a user query, retrieve relevant
+  passages that answer the query") is this harness's generic-retrieval
+  choice, not model-card-verbatim for a named task; revisit if E2
+  underperforms E1 suspiciously across all workloads. The results record's
+  embedder params now carry model, base URL, native dims, query prefix and
+  truncation (story 15 provenance).
+  Loud-failure design (nothing may shift metrics silently): response
+  count/index/shape mismatches, truncation past the served width, zero-norm
+  vectors, and — serving the outstanding arctic variant check (story 2) —
+  measured-vs-configured width disagreement names the model and both numbers
+  and stops the run. E4's `dims: 1024` is the expectation to validate
+  against, not a verified fact; the first real E4 embed completes the
+  preflight one way or the other.
+  Tests (TDD, `tests/test_ollama_embedder.py`, 35 cases): the client's HTTP
+  transport is injected and replays recorded-shape responses
+  (`fixtures/ollama/`) — fixture vector values are hand-derived
+  (e.g. `[3,0,…,4]` → `[0.6,…,0.8]`), so normalization, index assembly,
+  truncation and every failure branch are checked against independent
+  literals; an integration case runs `score_all` over the bundled fixtures
+  through the client and asserts prefix discipline (documents raw, queries
+  prefixed) and hit@3 = MRR = nDCG = 1.0 with gold-anchored vectors;
+  `http_post_json`'s error mapping is checked with a patched `urlopen` —
+  no socket, no network, no VRAM anywhere in the test path. Caveat: the
+  fixture responses are synthetic but response-shaped (ollama's
+  OpenAI-compatible schema); recording them live would itself be a gated
+  model run, deferred to ticket 06's first GO.

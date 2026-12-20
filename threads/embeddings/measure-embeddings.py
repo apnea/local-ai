@@ -2,10 +2,12 @@
 """Measure script for the embeddings thread (GitHub issue #2, spec).
 
 One external seam, this CLI; one internal, test-only seam, the embedder
-interface `embed(texts) -> vectors` (L2-normalized float vectors per text),
-implemented by the stub here and by the ollama /v1/embeddings client later
-(ticket #04). Tests drive the CLI externally with the stub — no ollama, no
-VRAM, no network. Runs that load models are gated (GO-gate tickets).
+interface `embed(texts, query=False) -> vectors` (L2-normalized float vectors
+per text), implemented by the deterministic stub and by the ollama
+/v1/embeddings client (ticket #04: per-candidate configs, client-side query
+prefix, MRL truncation). Tests drive the CLI with the stub and the client
+against recorded fixture responses — no ollama, no VRAM, no network. Runs
+that load models are gated (GO-gate tickets).
 
 Subcommands:
   score    Score a corpus + golden set per workload: Hit@3/Hit@5, MRR,
@@ -41,7 +43,9 @@ from collections import namedtuple
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote
+from urllib.request import Request, urlopen
 
 THREAD_DIR = Path(__file__).resolve().parent
 REPO_ROOT = THREAD_DIR.parents[1]
@@ -73,10 +77,13 @@ class StubEmbedder:
     scorer's order) and reuses it afterwards; unseen tokens contribute
     nothing. Identical input -> identical vectors; overlapping vocabulary ->
     proportional cosine similarity. Production embedders differ (fixed dims,
-    model-dependent similarity), which is the point of the seam.
+    model-dependent similarity), which is the point of the seam. query marks
+    the query-role batch for instruction-capable embedders (ticket 04); the
+    stub ignores it.
     """
 
     name = "stub"
+    params = {}
 
     def __init__(self):
         self._vocab = None
@@ -85,7 +92,7 @@ class StubEmbedder:
     def dims(self):
         return 0 if self._vocab is None else len(self._vocab)
 
-    def embed(self, texts):
+    def embed(self, texts, query=False):
         if self._vocab is None:
             vocab = set()
             for text in texts:
@@ -110,6 +117,169 @@ def cosine(a, b):
     if not dot:
         return 0.0
     return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
+
+
+# Ollama's OpenAI-compatible endpoint, plus the per-candidate configs behind
+# the bake-off labels (experiment log, label registry). dims is the native
+# vector width the tag is expected to serve: the embedder validates measured
+# widths against it loudly, so a mistagged variant (the outstanding arctic
+# card check) fails on first embed instead of silently shifting every metric.
+OLLAMA_BASE_URL = "http://127.0.0.1:11434/v1"
+EMBED_TIMEOUT_S = 600.0  # a candidate's first embed includes model load
+OLLAMA_CANDIDATES = {
+    "E0": {"model": "nomic-embed-text", "dims": 768},
+    "E1": {"model": "qwen3-embedding:0.6b", "dims": 1024},
+    "E2": {
+        "model": "qwen3-embedding:0.6b",
+        "dims": 1024,
+        # Qwen3-Embedding prefixes queries only, client-side (ollama adds no
+        # instructions — survey §5); documents stay unprefixed.
+        "query_prefix": (
+            "Instruct: Given a user query, retrieve relevant passages that "
+            "answer the query\nQuery: "
+        ),
+    },
+    "E3": {"model": "embeddinggemma:300m", "dims": 768},
+    # Variant check outstanding (tag vs HF card, log open item): dims is the
+    # expectation to validate against, not a verified fact.
+    "E4": {"model": "snowflake-arctic-embed2:568m", "dims": 1024},
+}
+
+
+def http_post_json(url, payload, timeout):
+    """The real transport: POST JSON, return the parsed response body.
+
+    Loud on HTTP and connection failures, with a body excerpt — a bare
+    status or traceback would send the runner to ollama's logs for nothing."""
+    request = Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except HTTPError as error:
+        body = error.read().decode("utf-8", "replace").strip()[:300]
+        raise SystemExit(f"ollama embed: HTTP {error.code} from {url}: {body}")
+    except URLError as error:
+        raise SystemExit(f"ollama embed: cannot reach {url}: {error.reason}")
+
+
+class OllamaEmbedder:
+    """Production embedder (ticket 04, GitHub issue #6): ollama's
+    OpenAI-compatible /v1/embeddings client behind the internal seam.
+
+    embed() posts the whole batch as one request (input = [...]) and returns
+    one L2-normalized vector per text, assembled by response index (not list
+    order). Config is per candidate (OLLAMA_CANDIDATES): model tag, expected
+    native dims, base URL, optional query prefix (the Qwen3 arm) and optional
+    client-side MRL truncation. Loud failures on everything that would
+    silently shift metrics: batch/index/count mismatches, measured vs
+    configured widths (the variant preflight), truncation past the served
+    width, zero-norm vectors. transport is injectable so tests replay
+    recorded fixture responses with no ollama, no VRAM, no network.
+    """
+
+    def __init__(
+        self,
+        name,
+        model,
+        dims,
+        base_url=OLLAMA_BASE_URL,
+        query_prefix=None,
+        truncate=None,
+        transport=http_post_json,
+    ):
+        self.name = name
+        self.model = model
+        self._dims = dims
+        self.base_url = base_url
+        self.query_prefix = query_prefix
+        self.truncate = truncate
+        self._transport = transport
+
+    @property
+    def dims(self):
+        """Effective vector width: truncation target when set, else native."""
+        return self.truncate if self.truncate is not None else self._dims
+
+    @property
+    def params(self):
+        """Candidate config for the results record (story 15 provenance)."""
+        return {
+            "model": self.model,
+            "base_url": self.base_url,
+            "dims": self._dims,
+            "query_prefix": self.query_prefix,
+            "truncate": self.truncate,
+        }
+
+    def embed(self, texts, query=False):
+        if not texts:
+            return []
+        input_texts = [
+            self.query_prefix + text if query and self.query_prefix else text
+            for text in texts
+        ]
+        response = self._transport(
+            f"{self.base_url}/embeddings",
+            {"model": self.model, "input": input_texts},
+            EMBED_TIMEOUT_S,
+        )
+        data = response.get("data") if isinstance(response, dict) else None
+        if not isinstance(data, list) or len(data) != len(texts):
+            got = len(data) if isinstance(data, list) else type(data).__name__
+            raise SystemExit(
+                f"ollama embed: expected {len(texts)} embeddings in the "
+                f"response, got {got} ({self.model} at {self.base_url})"
+            )
+        by_index = {}
+        for position, item in enumerate(data):
+            index = item.get("index") if isinstance(item, dict) else None
+            vector = item.get("embedding") if isinstance(item, dict) else None
+            if (
+                index not in range(len(texts))
+                or not isinstance(vector, list)
+                or not vector
+                or not all(isinstance(v, (int, float)) for v in vector)
+            ):
+                raise SystemExit(
+                    f"ollama embed: malformed embedding at data[{position}] "
+                    f"(index={index!r}, embedding={type(vector).__name__}) "
+                    f"({self.model} at {self.base_url})"
+                )
+            if index in by_index:
+                raise SystemExit(
+                    f"ollama embed: duplicate response index {index} "
+                    f"({self.model} at {self.base_url})"
+                )
+            by_index[index] = vector
+        return [self._finalize(by_index[i]) for i in range(len(texts))]
+
+    def _finalize(self, vector):
+        """Validate width, truncate (MRL), renormalize — in that order."""
+        if len(vector) != self._dims:
+            raise SystemExit(
+                f"ollama embed: {self.model} served {len(vector)}-dim vectors, "
+                f"candidate config expects {self._dims} — mistagged variant or "
+                f"stale config (fix OLLAMA_CANDIDATES, never rescore silently)"
+            )
+        if self.truncate is not None:
+            if self.truncate > len(vector):
+                raise SystemExit(
+                    f"ollama embed: truncation target {self.truncate} exceeds "
+                    f"{self.model}'s served {len(vector)} dims"
+                )
+            vector = vector[: self.truncate]
+        norm = math.sqrt(sum(v * v for v in vector))
+        if not norm:
+            raise SystemExit(
+                f"ollama embed: zero vector from {self.model} — refusing to "
+                f"renormalize (checkpoint the corpus text that produced it)"
+            )
+        return [v / norm for v in vector]
 
 
 def load_corpus(path):
@@ -306,7 +476,7 @@ def score_all(corpus, golden, embedder):
         [cid for wl in WORKLOADS for cid in corpus_ids[wl]],
         embedder.embed(flat),
     ))
-    query_vecs = embedder.embed([item["query"] for item in golden])
+    query_vecs = embedder.embed([item["query"] for item in golden], query=True)
 
     per_item = {}
     for item, qvec in zip(golden, query_vecs):
@@ -340,11 +510,13 @@ def cmd_score(args):
     corpus = load_corpora(corpus_paths)
     golden, ratified = load_golden(args.golden)
     check_golden_ids(corpus, golden, args.golden)
-    embedder = make_embedder(args.embedder)
+    embedder = make_embedder(
+        args.embedder, candidate=args.candidate, truncate=args.truncate_dims
+    )
     metrics = score_all(corpus, golden, embedder)
     record = {
         "schema": "results/1",
-        "embedder": {"name": embedder.name, "params": {}, "dims": embedder.dims},
+        "embedder": {"name": embedder.name, "params": embedder.params, "dims": embedder.dims},
         "corpus": {
             "paths": [display_path(p) for p in corpus_paths],
             "sha256s": [file_sha256(p) for p in corpus_paths],
@@ -509,10 +681,47 @@ def display_path(path):
         return str(path)
 
 
-def make_embedder(name):
+def make_embedder(name, candidate=None, truncate=None):
+    """Build the embedder behind the internal seam.
+
+    stub: the deterministic offline embedder (test path). ollama: the
+    /v1/embeddings client, configured per candidate from OLLAMA_CANDIDATES;
+    truncate overrides the candidate's effective dims for the dimension
+    sweep. Misuse (candidate flags on the stub, ollama without a candidate,
+    truncation past the candidate's native dims) fails loudly here — before
+    any request is attempted."""
     if name == "stub":
+        if candidate is not None or truncate is not None:
+            raise SystemExit(
+                "--candidate/--truncate-dims only apply to --embedder ollama"
+            )
         return StubEmbedder()
-    raise SystemExit(f"unknown embedder {name!r}")  # ollama client lands with ticket #06
+    if name == "ollama":
+        if candidate is None:
+            raise SystemExit(
+                "--embedder ollama requires --candidate (one of "
+                + ", ".join(sorted(OLLAMA_CANDIDATES)) + ")"
+            )
+        entry = OLLAMA_CANDIDATES.get(candidate)
+        if entry is None:
+            raise SystemExit(
+                f"unknown ollama candidate {candidate!r} (one of "
+                + ", ".join(sorted(OLLAMA_CANDIDATES)) + ")"
+            )
+        if truncate is not None and truncate > entry["dims"]:
+            raise SystemExit(
+                f"ollama candidate {candidate}: truncation target {truncate} "
+                f"exceeds its configured native dims {entry['dims']}"
+            )
+        return OllamaEmbedder(
+            name=candidate,
+            model=entry["model"],
+            dims=entry["dims"],
+            base_url=entry.get("base_url", OLLAMA_BASE_URL),
+            query_prefix=entry.get("query_prefix"),
+            truncate=truncate,
+        )
+    raise SystemExit(f"unknown embedder {name!r}")
 
 
 def not_implemented(name, ticket):
@@ -537,7 +746,17 @@ def make_parser():
              "(default: the fixture corpus)",
     )
     p_score.add_argument("--golden", type=Path, default=THREAD_DIR / "fixtures" / "golden-fixture.json")
-    p_score.add_argument("--embedder", choices=["stub"], default="stub")
+    p_score.add_argument("--embedder", choices=["stub", "ollama"], default="stub")
+    p_score.add_argument(
+        "--candidate", choices=sorted(OLLAMA_CANDIDATES), default=None,
+        help="bake-off label (E0-E4, the experiment log's registry) "
+             "configuring the ollama embedder",
+    )
+    p_score.add_argument(
+        "--truncate-dims", type=int, default=None,
+        help="client-side MRL truncation target + renormalization "
+             "(dimension sweep, ticket 09); ollama embedder only",
+    )
     p_score.add_argument("--out", type=Path, default=None, help="also write the results record here")
     p_score.set_defaults(func=cmd_score)
 
