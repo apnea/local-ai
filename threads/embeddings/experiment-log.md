@@ -224,3 +224,30 @@ Open items carried into the next tickets:
   a seam check, not measurements — no `runs/` dump.
   Next: ticket 06 (GO gate) — operator go required in this log before the
   first model-loading run.
+
+- **Bake-off preflight + operator GO (ticket 06, GitHub issue #8)** — 2026-12-20.
+  Machine state at preflight: ollama 0.40.19 (docker container `ollama`, up);
+  all five candidates present in the store (`nomic-embed-text`,
+  `qwen3-embedding:0.6b`, `embeddinggemma:300m`, `snowflake-arctic-embed2:568m`);
+  no Strata containers running (one-engine discipline holds); no models loaded
+  (`ollama ps` empty); VRAM baseline 2752/8192 MiB (lived-in desktop).
+  **Arctic variant check — VERIFIED, open item closed.** `ollama show
+  snowflake-arctic-embed2:568m`: bert, 566.70M params, 8192 ctx, 1024
+  embedding length, F16 — matching the HF card for
+  `Snowflake/snowflake-arctic-embed-l-v2.0` (568M params, 1024 dims, 8192 ctx,
+  MRL floor 256). The tag is the **l-v2.0** variant, not m-v2.0 (305M/768);
+  E4's configured dims expectation was correct. Card note: l-v2.0's reference
+  harness prefixes queries client-side (`query: `) — E4 runs vanilla here per
+  the five-config spec; an instruction arm for arctic is a possible follow-up,
+  not part of this bake-off.
+  Known serving caveat going in: ollama applies per-model default context
+  (2k-ctx models may truncate); the corpora's longest unit is 7.6k chars
+  (~2k tokens, 8 units >6k chars, all in the text corpus), so the longest
+  units may truncate on nomic/embeddinggemma but not on qwen3/arctic. All
+  candidates embed identical texts; this is a stack property being measured
+  as served, revisited by the chunk sweep (ticket 08) if it shows.
+  **Operator GO — recorded before the first model-loading run.** The operator
+  issued go in the working session ("go", 2026-12-20, after the pre-run
+  items above were reported complete); this entry and its commit are that
+  GO's record, and this commit precedes the run commits by construction.
+  Gate opened: ticket 06's five score runs (E0–E4) may now load models.
