@@ -620,11 +620,11 @@ def cmd_score(args):
     corpus_paths = args.corpus or [THREAD_DIR / "fixtures" / "corpus-fixture.json"]
     corpus = load_corpora(corpus_paths)
     golden, ratified = load_golden(args.golden)
-    golden, mapping = map_golden_refs(corpus, golden, args.golden)
+    expanded_golden, mapping = map_golden_refs(corpus, golden, args.golden)
     embedder = make_embedder(
         args.embedder, candidate=args.candidate, truncate=args.truncate_dims
     )
-    metrics = score_all(corpus, golden, embedder)
+    metrics = score_all(corpus, expanded_golden, embedder)
     record = {
         "schema": "results/1",
         "embedder": {"name": embedder.name, "params": embedder.params, "dims": embedder.dims},

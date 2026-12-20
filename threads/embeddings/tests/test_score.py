@@ -141,42 +141,36 @@ class ScoreVariantMapping(unittest.TestCase):
     shares its parent's grade (tied grades for nDCG — a parent's windows are
     equally relevant).
 
-    Worked example: query "alpha beta"; parents p1 ("alpha beta", "alpha
-    gamma" windows) and p2 ("beta delta" window). Cosines: w(p1,0) 1.0;
-    w(p1,1) and w(p2,0) tie at 0.5 — id order decides which ranks 2nd, and
-    the two possible nDCG values (tied grading) are disjoint from the
-    positional-grading values, so the assertion pins tied grades regardless
-    of the hash tiebreak.
+    Worked example, deterministic (no cosine ties): query "alpha beta".
+    Cosines: w(p1,0)="alpha beta" 1.0, w(p2,0)="beta delta" 0.5,
+    w(p1,1)="alpha gamma delta" 1/sqrt(6), distractor 0 — the ranking is
+    fixed, so tied grading gives nDCG
+    (2 + 1/log2(3) + 1) / (2 + 2/log2(3) + 1/2) = 0.965195 while positional
+    grading over the expanded list [3,2,1] gives 0.972504: the assertion
+    rejects a tied-grades regression whatever the corpus ids hash to.
     """
 
-    @classmethod
-    def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory()
-        assert cls.tmp  # silence linters on the addCleanup pattern below
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.tmp.cleanup()
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
 
     @staticmethod
     def sha16(text):
         return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
-    @classmethod
-    def write_corpus(cls, path, workload, units):
+    def write_corpus(self, path, workload, units):
         prov = {"schema": "corpus-jsonl/1", "record": "provenance", "workload": workload}
         lines = [json.dumps(prov)] + [json.dumps(u) for u in units]
         path.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
 
-    @classmethod
-    def derived_units(cls):
+    def derived_units(self):
         """A hand-written window arm output for parents p1/p2/p3, plus a
         strip arm output for code parent c1. Parents p1-p3 texts:
         p1 = 'alpha beta' (split into two windows of the sweep's own shape),
         p2 = 'beta delta', p3 = 'zeta'."""
         def unit(uid_text, parent, workload, index, **extra):
             unit = {
-                "record": "unit", "id": cls.sha16(uid_text), "workload": workload,
+                "record": "unit", "id": self.sha16(uid_text), "workload": workload,
                 "text": uid_text, "parent_id": parent,
                 "file_path": "docs/a.md", "node_type": "block", "name": None,
                 "language": "markdown", "start_line": 1, "end_line": 2,
@@ -187,7 +181,7 @@ class ScoreVariantMapping(unittest.TestCase):
             return unit
         text = [
             unit("alpha beta", "p" + "1" * 15, "text", 0),
-            unit("alpha gamma", "p" + "1" * 15, "text", 1),
+            unit("alpha gamma delta", "p" + "1" * 15, "text", 1),
             unit("beta delta", "p" + "2" * 15, "text", 0),
             unit("zeta", "p" + "3" * 15, "text", 0),
         ]
@@ -198,8 +192,7 @@ class ScoreVariantMapping(unittest.TestCase):
         ]
         return text, code
 
-    @classmethod
-    def golden_doc(cls):
+    def golden_doc(self):
         return {
             "schema": "golden/1",
             "ratified": False,
@@ -214,23 +207,21 @@ class ScoreVariantMapping(unittest.TestCase):
             ],
         }
 
-    @classmethod
-    def run_mapping_score(cls):
-        text, code = cls.derived_units()
-        text_path = Path(cls.tmp.name) / "text-w.jsonl"
-        code_path = Path(cls.tmp.name) / "code-nh.jsonl"
-        cls.write_corpus(text_path, "text", text)
-        cls.write_corpus(code_path, "code", code)
-        golden = Path(cls.tmp.name) / "golden.json"
-        golden.write_text(json.dumps(cls.golden_doc()))
-        proc = run_cli(
+    def run_mapping_score(self, golden_doc=None):
+        text, code = self.derived_units()
+        text_path = Path(self.tmp.name) / "text-w.jsonl"
+        code_path = Path(self.tmp.name) / "code-nh.jsonl"
+        self.write_corpus(text_path, "text", text)
+        self.write_corpus(code_path, "code", code)
+        golden = Path(self.tmp.name) / "golden.json"
+        golden.write_text(json.dumps(golden_doc or self.golden_doc()))
+        return run_cli(
             "score", "--corpus", str(text_path), "--corpus", str(code_path),
             "--golden", str(golden), "--embedder", "stub",
         )
-        return proc, golden
 
     def test_mapping_resolves_parents_and_records_the_expansion(self):
-        proc, _ = self.run_mapping_score()
+        proc = self.run_mapping_score()
         self.assertEqual(proc.returncode, 0, proc.stderr)
         record = json.loads(proc.stdout)
         # Every golden ref was a parent id that needed expansion: 5 refs
@@ -243,37 +234,41 @@ class ScoreVariantMapping(unittest.TestCase):
         })
 
     def test_window_expansion_keeps_parent_order_and_ties_grades(self):
-        proc, _ = self.run_mapping_score()
+        proc = self.run_mapping_score()
         self.assertEqual(proc.returncode, 0, proc.stderr)
         text = json.loads(proc.stdout)["metrics"]["per_workload"]["text"]
-        # w(p1,0) ranks 1st (cos 1.0); w(p1,1) and w(p2,0) tie at 0.5, id
-        # order decides 2nd/3rd. Tied grades: nDCG is 1.0 when the p1 window
-        # ranks 2nd, (2 + 1/log2(3) + 1) / (2 + 2/log2(3) + 1/2) otherwise.
-        # Positional grading would give 0.790070/0.762529 — neither is
-        # accepted here, whatever the hash order.
-        tied = {
-            1.0,
-            round((2 + 1 / math.log2(3) + 1) / (2 + 2 / math.log2(3) + 0.5), 6),
-        }
-        self.assertIn(text["ndcg@10"], tied)
+        # Fixed ranking w(p1,0), w(p2,0), w(p1,1): tied grades
+        # (p1's windows both grade 2) give 0.965195; positional grading over
+        # the expanded list [3,2,1] would give 0.972504 — the assertion
+        # fails under a tied-grades regression, with no hash tiebreak in
+        # play.
+        self.assertAlmostEqual(
+            text["ndcg@10"],
+            (2 + 1 / math.log2(3) + 1) / (2 + 2 / math.log2(3) + 0.5),
+            places=6,
+        )
         self.assertEqual(text["hit@3"], 1.0)
         self.assertEqual(text["mrr"], 1.0)
         self.assertEqual(text["n"], 1)
 
     def test_entity_negatives_expand_and_separation_survives(self):
-        proc, _ = self.run_mapping_score()
+        proc = self.run_mapping_score()
         self.assertEqual(proc.returncode, 0, proc.stderr)
         record = json.loads(proc.stdout)
         entity = record["metrics"]["per_workload"]["entity"]
-        # Query "alpha": both p1 windows score 1/sqrt(2), the p2 negative 0.
-        self.assertAlmostEqual(entity["separation"], 1 / math.sqrt(2), places=6)
+        # Query "alpha" (single token, norm 1): w(p1,0) scores 1/sqrt(2),
+        # w(p1,1) 1/sqrt(3), the p2 negative 0 — mean positive minus mean
+        # negative.
+        self.assertAlmostEqual(
+            entity["separation"], (1 / math.sqrt(2) + 1 / math.sqrt(3)) / 2, places=6
+        )
         self.assertEqual(entity["mrr"], 1.0)
         # The held-out flag travels with the item, mapping untouched.
         self.assertEqual(record["metrics"]["held_out"]["n"], 1)
         self.assertEqual(record["metrics"]["held_out"]["mrr"], 1.0)
 
     def test_strip_arm_maps_one_to_one(self):
-        proc, _ = self.run_mapping_score()
+        proc = self.run_mapping_score()
         self.assertEqual(proc.returncode, 0, proc.stderr)
         code = json.loads(proc.stdout)["metrics"]["per_workload"]["code"]
         self.assertEqual(code["n"], 1)
@@ -286,19 +281,9 @@ class ScoreVariantMapping(unittest.TestCase):
         self.assertNotIn("golden_mapping", json.loads(proc.stdout))
 
     def test_unresolvable_id_over_derived_corpus_fails_loudly(self):
-        text, code = self.derived_units()
-        text_path = Path(self.tmp.name) / "text-w.jsonl"
-        code_path = Path(self.tmp.name) / "code-nh.jsonl"
-        self.write_corpus(text_path, "text", text)
-        self.write_corpus(code_path, "code", code)
-        golden = Path(self.tmp.name) / "bad.json"
         doc = self.golden_doc()
         doc["items"][0]["relevant"] = ["ghost-id"]
-        golden.write_text(json.dumps(doc))
-        proc = run_cli(
-            "score", "--corpus", str(text_path), "--corpus", str(code_path),
-            "--golden", str(golden), "--embedder", "stub",
-        )
+        proc = self.run_mapping_score(golden_doc=doc)
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("ghost-id", proc.stderr)
 
