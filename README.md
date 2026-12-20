@@ -74,9 +74,3 @@ Consequences:
 - delete `~/src/local-ai/models/` → Qwen originals gone (re-downloadable from HF);
   Inkling unaffected.
 - nothing model-sized lives inside any image; all storage is on `/home`.
-
-## Context
-
-The Qwen4-35B-A3B class of MoE models runs on small GPUs by keeping most expert weights
-in system RAM, which makes RAM bandwidth and engine tuning the interesting variables.
-See each thread's `experiment-log.md` (thread index above) for the measurements and conclusions so far.
