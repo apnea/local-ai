@@ -16,6 +16,10 @@ Subcommands:
   corpus   Export a corpus read-only from the codebase-index plugin store
            (issue #4): frozen JSONL keyed by content hash, provenance
            line first.
+  variants Derive sweep-only corpus variants client-side from a frozen
+           corpus (ticket #08): --window N fixed-window splitter (text)
+           or --strip-header (code). Plugin untouched; variant ids are
+           content hashes of the derived text.
   time     Bulk-indexing throughput + query latency (ticket #07). Not
            implemented yet.
   report   Per-workload Pareto report (ticket #10). Not implemented yet.
@@ -662,6 +666,218 @@ def harvest_units(con, language=None, workload=None):
     return records, summary
 
 
+def load_corpus_jsonl(path):
+    """Return (provenance, ordered units) from a frozen corpus-jsonl/1 file.
+
+    The `variants` subcommand derives from frozen corpora only — the plugin
+    store is upstream of this seam. corpus/1 single-JSON documents are
+    rejected (loudly) so a hand-edited fixture can never pass for a frozen
+    parent; unit validation matches load_corpus."""
+    raw = Path(path).read_text(encoding="utf-8")
+    lines = raw.splitlines()
+    if not lines:
+        raise SystemExit(f"{path}: empty file, expected corpus-jsonl/1")
+    try:
+        provenance = json.loads(lines[0])
+    except json.JSONDecodeError as error:
+        raise SystemExit(f"{path}: first line not JSON: {error}")
+    if (
+        not isinstance(provenance, dict)
+        or provenance.get("schema") != "corpus-jsonl/1"
+        or provenance.get("record") != "provenance"
+    ):
+        got = provenance.get("schema") if isinstance(provenance, dict) else "non-object"
+        raise SystemExit(
+            f"{path}: expected a corpus-jsonl/1 provenance line first, got {got!r}"
+        )
+    units = load_corpus(path)
+    return provenance, units
+
+
+def split_fixed_windows(text, window_words, unit_id):
+    """Split text into fixed windows of `window_words` whitespace-delimited
+    words. Windows are raw slices between word boundaries: interior
+    whitespace (newlines, indentation) is preserved verbatim, only the
+    boundary runs at window edges are dropped. Deterministic; the word count
+    is the token proxy (ticket 08's 'fixed-window ... tokens')."""
+    spans = [m.span() for m in re.finditer(r"\S+", text)]
+    if not spans:
+        raise SystemExit(
+            f"variants: parent unit {unit_id} has no words — refusing to "
+            "derive empty windows (checkpoint the unit)"
+        )
+    return [
+        text[spans[i][0] : spans[min(i + window_words, len(spans)) - 1][1]]
+        for i in range(0, len(spans), window_words)
+    ]
+
+
+def write_corpus_jsonl(out, provenance, records):
+    """Atomically write a corpus-jsonl/1 file: provenance line, then one
+    line per record (same discipline as cmd_corpus)."""
+    lines = [json.dumps(provenance, separators=(",", ":"))]
+    lines += [json.dumps(record, separators=(",", ":")) for record in records]
+    out = out.expanduser()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.name + ".tmp")
+    tmp.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+    os.replace(tmp, out)
+
+
+def strip_header(text, unit_id):
+    """Split the plugin's metadata header off the front of an embedded unit.
+
+    Header shape (validated over all 1,835 units of both frozen corpora —
+    zero ambiguous, zero false positives): line 1 '<Language> <type>
+    ["<name>"]', line 2 'in <path>', an optional 'Purpose: ...' line, then a
+    blank line before the body. Returns (header, body); (None, text) for a
+    headerless unit. A header-like prefix without the blank separator fails
+    loudly — the rule refuses to guess where a header ends."""
+    lines = text.split("\n")
+    if len(lines) < 3 or lines[0].startswith("in ") or not lines[1].startswith("in "):
+        return None, text
+    header_lines = 3 if lines[2].startswith("Purpose: ") else 2
+    if lines[header_lines] != "":
+        raise SystemExit(
+            f"variants: parent unit {unit_id}: header-like prefix (second "
+            f"line starts 'in ') but no blank line where the header ends — "
+            f"refusing to guess (checkpoint the unit)"
+        )
+    return "\n".join(lines[:header_lines]), "\n".join(lines[header_lines + 1 :])
+
+
+def cmd_variants(args):
+    if args.window is not None and args.strip_header:
+        raise SystemExit("variants: --window and --strip-header are mutually exclusive")
+    if args.window is None and not args.strip_header:
+        raise SystemExit("variants: exactly one of --window / --strip-header is required")
+    if args.window is not None and args.window < 1:
+        raise SystemExit(f"variants: --window must be >= 1, got {args.window}")
+
+    provenance, units = load_corpus_jsonl(args.corpus)
+    parent_workload = provenance.get("workload")
+
+    # Ticket 08 bounds each arm: window sizes go over the text corpus, the
+    # header strip is code's arm. Wrong-workload parents fail loudly.
+    if args.window is not None and parent_workload != "text":
+        raise SystemExit(
+            f"variants: --window applies to text-workload corpora, got "
+            f"workload {parent_workload!r} (ticket 08: text sizes "
+            f"256/512/1024; code's arm is --strip-header)"
+        )
+    if args.strip_header and parent_workload != "code":
+        raise SystemExit(
+            f"variants: --strip-header applies to code-workload corpora, got "
+            f"workload {parent_workload!r} (ticket 08: the header strip is "
+            f"the code arm)"
+        )
+
+    if args.window is not None:
+        derived = []
+        for parent in units.values():
+            for index, text in enumerate(
+                split_fixed_windows(parent["text"], args.window, parent["id"])
+            ):
+                derived.append((parent, index, text))
+        records_by_id = {}
+        for parent, index, text in derived:
+            vid = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+            # Same derived text from several parents dedupes like the parent
+            # harvest does (one unit per distinct content hash); the
+            # representative is min (parent_id, window_index).
+            key = (parent["id"], index)
+            prev = records_by_id.get(vid)
+            if prev is None or key < (prev["parent_id"], prev["window_index"]):
+                records_by_id[vid] = {
+                    "record": "unit",
+                    "id": vid,
+                    "workload": parent["workload"],
+                    "text": text,
+                    "parent_id": parent["id"],
+                    "window_index": index,
+                    "file_path": parent["file_path"],
+                    "node_type": parent["node_type"],
+                    "name": parent["name"],
+                    "language": parent["language"],
+                    "start_line": parent["start_line"],
+                    "end_line": parent["end_line"],
+                }
+        records = sorted(
+            records_by_id.values(), key=lambda r: (r["parent_id"], r["window_index"])
+        )
+        provenance = {
+            "schema": "corpus-jsonl/1",
+            "record": "provenance",
+            "workload": parent_workload,
+            "transform": {
+                "window_words": args.window,
+                # Real BPE tokenizers average ~1.3 tokens per word; the sweep
+                # compares window sizes relative to each other, so the proxy
+                # only has to be monotonic — recorded here so no reader
+                # mistakes word counts for true model tokens.
+                "token_model": "whitespace-word (1 word ~ 1 token)",
+            },
+            "parent": {
+                "path": display_path(args.corpus),
+                "sha256": file_sha256(args.corpus),
+                "units": len(units),
+            },
+            "counts": {"derived_rows": len(derived), "units": len(records)},
+        }
+        write_corpus_jsonl(args.out, provenance, records)
+        print(
+            f"variants: wrote {len(records)} units "
+            f"({len(derived)} derived rows) -> {args.out.expanduser()}",
+            file=sys.stderr,
+        )
+        return
+
+    derived = []
+    for parent in units.values():
+        header, body = strip_header(parent["text"], parent["id"])
+        derived.append((parent, header, body))
+    records_by_id = {}
+    for parent, header, body in derived:
+        vid = hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
+        # Same stripped body from several parents dedupes like the parent
+        # harvest does; representative is the min parent id.
+        prev = records_by_id.get(vid)
+        if prev is None or parent["id"] < prev["parent_id"]:
+            records_by_id[vid] = {
+                "record": "unit",
+                "id": vid,
+                "workload": parent["workload"],
+                "text": body,
+                "parent_id": parent["id"],
+                "stripped_header": header,
+                "file_path": parent["file_path"],
+                "node_type": parent["node_type"],
+                "name": parent["name"],
+                "language": parent["language"],
+                "start_line": parent["start_line"],
+                "end_line": parent["end_line"],
+            }
+    records = sorted(records_by_id.values(), key=lambda r: r["parent_id"])
+    provenance = {
+        "schema": "corpus-jsonl/1",
+        "record": "provenance",
+        "workload": parent_workload,
+        "transform": {"strip_header": True},
+        "parent": {
+            "path": display_path(args.corpus),
+            "sha256": file_sha256(args.corpus),
+            "units": len(units),
+        },
+        "counts": {"derived_rows": len(derived), "units": len(records)},
+    }
+    write_corpus_jsonl(args.out, provenance, records)
+    print(
+        f"variants: wrote {len(records)} units "
+        f"({len(derived)} derived rows) -> {args.out.expanduser()}",
+        file=sys.stderr,
+    )
+
+
 def cmd_corpus(args):
     with readonly_store(args.db) as con:
         meta = dict(con.execute(
@@ -818,6 +1034,33 @@ def make_parser():
         help="only include chunks with this language (e.g. rust)",
     )
     p_corpus.set_defaults(func=cmd_corpus)
+
+    p_variants = sub.add_parser(
+        "variants",
+        help="derive sweep-only corpus variants from a frozen corpus (ticket #08)",
+        description=(
+            "Derive sweep-only variants from a frozen corpus (corpus-jsonl/1)"
+            " client-side: a fixed-window text splitter (--window, text"
+            " corpora) or a metadata-header strip (--strip-header, code"
+            " corpora). The plugin store is untouched and its chunker stays"
+            " the owner of the original chunking; variant ids are content"
+            " hashes of the derived text, traceable to the parent unit."
+        ),
+    )
+    p_variants.add_argument(
+        "--corpus", type=Path, required=True,
+        help="parent frozen corpus (corpus-jsonl/1)",
+    )
+    p_variants.add_argument("--out", type=Path, required=True, help="variant JSONL output path")
+    p_variants.add_argument(
+        "--window", type=int, default=None,
+        help="fixed-window size in words (token proxy); text-workload corpora only",
+    )
+    p_variants.add_argument(
+        "--strip-header", action="store_true",
+        help="strip the plugin's metadata header from chunk text; code-workload corpora only",
+    )
+    p_variants.set_defaults(func=cmd_variants)
 
     p_time = sub.add_parser("time", help="bulk + latency timing runs (ticket #07)")
     p_time.set_defaults(func=not_implemented("time", 7))

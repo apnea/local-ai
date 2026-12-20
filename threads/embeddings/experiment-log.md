@@ -151,11 +151,41 @@ subset. No blended block — per-workload is the decision surface (story 7).
   (`results-onebatch.json`). Promoted to docs/operations.md (Serving gotchas)
   2026-12-20 — early, it bit ticket 06 twice before diagnosis.
 
+- **Chunk-sweep design decision (ticket 08, #10)** — decided 2026-12-20;
+  open item closed: client-side derivation from the frozen corpora. The
+  plugin store is untouched and stays the owner of the original chunking
+  (the spec builds no new chunker); a plugin re-index would rebind golden
+  ids to new content hashes and reopen ratification (05). New `variants`
+  subcommand (TDD, `tests/test_variants.py`, 17 tests):
+  `--window N` fixed-window splitter (text corpora) and `--strip-header`
+  (code corpora); wrong-workload parents, both/neither transforms, wordless
+  units and ambiguous header shapes fail loudly; re-runs byte-identical.
+  Token proxy: 1 whitespace-word = 1 token, recorded in provenance — BPE
+  averages ~1.3 tokens/word; the sweep compares sizes relatively, so the
+  proxy only has to be monotonic. Variant ids = sha256 of the derived text
+  (16 hex, parent convention); units carry `parent_id` +
+  `window_index`/`stripped_header`; provenance carries parent path + sha256
+  + counts; schema corpus-jsonl/1, so `score` consumes variants unchanged.
+  Header rule (strip target) validated over all 1,835 frozen units — every
+  unit matches, zero ambiguous, zero false positives; Purpose line absent in
+  127 code / 10 text units (2-line headers), handled.
+  Exports frozen (`corpora/`): `text-256` 1065 units (1112 rows), `text-512`
+  954 (954; 34 units >512 words, max 946 — hence none split at 1024:
+  `text-1024` 920/920), `code-noheader` 915 (915). Sweep arms bound units at
+  ≤1024 words (≈1.3–1.9k BPE tokens, word- vs char-based estimates) — under
+  2k-ctx on both, so the caveat shrinks for those arms. Still open before
+  the ticket-08 gate: golden relevance mapped onto derived units
+  (containment rule proposed), and the top-2 configs per workload for
+  scoring (text: E2/E0; code: E3/E4).
+
 ## Open items
 
-- Chunk-sweep design (ticket 08): client-side re-chunking of frozen text vs
-  plugin re-index — decide before the gate; the spec builds no new chunker.
-- 2k-ctx truncation caveat (above) — ticket 08 revisits via chunk size.
+- Chunk-sweep design (ticket 08): DECIDED 2026-12-20 (client-side, see the
+  Results entry) — remaining pre-gate work: golden relevance mapping onto
+  derived units; top-2 configs already indicated by the bake-off.
+- 2k-ctx truncation caveat (above) — sweep arms bound units at ≤1024 words
+  (≈1.3–1.9k BPE tokens, word- vs char-based estimates), under 2k on both;
+  the caveat still applies to parent-chunk scoring (tickets 06/07 records).
 - Ticket 09: truncation targets from the winners; decide vector-cache
   (persist dumps, re-score only) vs fresh re-embed per config.
 - E5+ candidate: arctic query-prefix arm (`query: `, per its card) if
