@@ -32,17 +32,18 @@ Consequences:
 
 ## Containers
 
-Compose defines the current serving containers; start/stop sequences, health checks
-and smoke tests for a given stack live in the adopting thread's experiment log
-(currently `threads/qwen/experiment-log.md`). Generic mechanics that apply to any
+`deploy/strata-serving.yml` defines the current serving containers; start/stop
+sequences, health checks and smoke tests for a given stack live in the adopting
+thread's experiment log (currently `threads/qwen/experiment-log.md`). Run compose
+with `-f deploy/<stack>.yml` from the repo root. Generic mechanics that apply to any
 stack here:
 
 - A container explicitly stopped stays stopped across host reboots
   (`unless-stopped` policy); VRAM discipline while running is the first serving
   gotcha below.
 - Never run plain `docker compose up -d` (no service name): it starts **all**
-  services, and Strata services are mutually exclusive.
-- After editing a service's `environment:`, `docker compose up -d <service>`
+  services in the file, and Strata services are mutually exclusive.
+- After editing a service's `environment:`, `docker compose -f deploy/<stack>.yml up -d <service>`
   recreates that container (~4 min until healthy).
 - A stale "already running" error after an unclean shutdown is cleared with:
   `docker run --rm -v local-ai_strata-data:/data ghcr.io/niko1221/strata:latest-cuda12 \

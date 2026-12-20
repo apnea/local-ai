@@ -32,7 +32,7 @@ services:
       - "127.0.0.1:8081:8080"
     volumes:
       - strata-data:/data
-      - ./models/qwen4-35b-a3b/UD-Q4_K_XL:/models:ro,Z
+      - ../models/qwen4-35b-a3b/UD-Q4_K_XL:/models:ro,Z
     environment:
       API_KEY: ${STRATA_API_KEY}
       FAMILY: qwen4-35b-a3b
@@ -58,7 +58,7 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - strata-data:/data
-      - ./models/qwen4-35b-a3b/UD-Q4_K_XL:/models:ro,Z
+      - ../models/qwen4-35b-a3b/UD-Q4_K_XL:/models:ro,Z
     environment:
       API_KEY: ${STRATA_API_KEY}
       FAMILY: qwen4-35b-a3b

@@ -5,7 +5,7 @@
 # Continues past step failures; summary at the end. Not for Strata-based runs.
 set -uo pipefail
 T="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
-COMPOSE="$HOME/src/local-ai/docker-compose.yml"
+COMPOSE="$HOME/src/local-ai/deploy/strata-serving.yml"
 FAILED=()
 step() { echo; echo "=== $1"; }
 

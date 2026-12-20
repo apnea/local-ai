@@ -8,8 +8,9 @@ NVIDIA GTX 1070 8GB (Pascal, sm_61), Linux + Docker.
 - `threads/` — one self-contained directory per **experiment thread** (see
   `GLOSSARY.md`): scripts, fixtures, experiment log, run dumps, conclusions all live
   together. Work on a thread starts from its `experiment-log.md`, not from this file.
-- `docker-compose.yml` — serving definitions for the current stacks (one service per
-  variant). The API key is read from `.env`
+- `deploy/` — deployment configs for the current stacks, one file per stack:
+  `strata-serving.yml` (one service per variant). The API key is read from
+  `deploy/.env`
   (`STRATA_API_KEY=...`, never committed). Why each flag is set: the adopting
   thread's `experiment-log.md` (thread index below).
 - `harness/` — shared quality-test instrument: the same coding task to a local stack
