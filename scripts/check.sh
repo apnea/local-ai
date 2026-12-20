@@ -59,7 +59,7 @@ then
   fail=1
 fi
 if [ "$fail" -eq 0 ]; then
-  echo "check: all shell + python files pass"
+  echo "check: shell + python syntax pass, doc references resolve"
 else
   exit 1
 fi
