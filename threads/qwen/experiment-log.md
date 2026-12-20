@@ -13,7 +13,8 @@ Hardware notes (from `~/src/Strata/docs/QWEN4_35B.md`):
 
 Measure: `qwen/measure-qwen.sh` — doc-methodology profile at 32k context (per the
 "Six small GPUs with Qwen 4 35B-A3B: the test sheet", Weights & Wonders,
-https://drive.google.com/file/d/1QZ0lNw2ffv-vqKfHJu4O2fH627Dfntvv/view — the source of
+https://drive.google.com/file/d/1QZ0lNw2ffv-vqKfHJu4O2fH627Dfntvv/view
+[vid](https://www.youtube.com/watch?v=IDbTaNZjEfA) — the source of
 the methodology, the comparable per-card numbers, and the flag rows): one **≈10k-token
 unique-prompt prefill** (synthetic records, protocol-style), then **4 × 500-token writes**
 as conversation continuations (cached 10k prefix), engine-reported timings, temperature 0,
