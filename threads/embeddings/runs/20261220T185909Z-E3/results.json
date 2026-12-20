@@ -1,0 +1,62 @@
+{
+  "schema": "results/1",
+  "embedder": {
+    "name": "E3",
+    "params": {
+      "model": "embeddinggemma:300m",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "dims": 768,
+      "query_prefix": null,
+      "truncate": null
+    },
+    "dims": 768
+  },
+  "corpus": {
+    "paths": [
+      "threads/embeddings/corpora/code.jsonl",
+      "threads/embeddings/corpora/text.jsonl"
+    ],
+    "sha256s": [
+      "e53e694b02f7cd9dd589cfeb13a479a7e68a5698d711e7c9161732977c15757e",
+      "645843f7b7bb0135702e0cf58f86910e3412fc3035537438ef6d1a1c7878c569"
+    ]
+  },
+  "golden": {
+    "path": "threads/embeddings/golden/golden-v1.json",
+    "sha256": "3ef299d0a10988313b8ef7e941a52beff14cfc590fde80f027689fa606bde7b3",
+    "ratified": true
+  },
+  "metrics": {
+    "per_workload": {
+      "text": {
+        "n": 10,
+        "hit@3": 0.8,
+        "hit@5": 0.8,
+        "mrr": 0.617316,
+        "ndcg@10": 0.662963
+      },
+      "code": {
+        "n": 10,
+        "hit@3": 0.7,
+        "hit@5": 0.9,
+        "mrr": 0.645,
+        "ndcg@10": 0.730467
+      },
+      "entity": {
+        "n": 10,
+        "hit@3": 0.9,
+        "hit@5": 0.9,
+        "mrr": 0.803704,
+        "ndcg@10": 0.826186,
+        "separation": 0.212675
+      }
+    },
+    "held_out": {
+      "n": 6,
+      "hit@3": 0.666667,
+      "hit@5": 0.833333,
+      "mrr": 0.630051,
+      "ndcg@10": 0.676934
+    }
+  }
+}

@@ -251,3 +251,65 @@ Open items carried into the next tickets:
   items above were reported complete); this entry and its commit are that
   GO's record, and this commit precedes the run commits by construction.
   Gate opened: ticket 06's five score runs (E0–E4) may now load models.
+
+- **Bake-off results (ticket 06, GitHub issue #8)** — scored 2026-12-20, five
+  runs under `runs/20261220T185909Z-E0..E4/` (results/1 record + SETUP.md
+  each; one run per config — scoring is deterministic, the 3-run matrix
+  discipline belongs to ticket 07's timing). Corpus: both frozen corpora
+  (1,835 units) against the ratified golden set; per-workload metrics
+  (story 7: no blending). Wall time includes model load: E0 106s, E1 172s,
+  E2 175s, E3 119s, E4 257s.
+
+  | workload | metric | E0 nomic | E1 qwen3 | E2 qwen3+instr | E3 gemma300m | E4 arctic |
+  |---|---|---|---|---|---|---|
+  | workload | metric | E0 nomic | E1 qwen3 | E2 qwen3+instr | E3 gemma300m | E4 arctic |
+  |---|---|---|---|---|---|---|
+  | text | hit@3 | 0.90 | 0.80 | 0.90 | 0.80 | 0.60 |
+  | text | hit@5 | 0.90 | 0.90 | 0.90 | 0.80 | 0.60 |
+  | text | mrr | 0.787 | 0.759 | 0.801 | 0.617 | 0.530 |
+  | text | ndcg@10 | 0.816 | 0.764 | 0.797 | 0.663 | 0.493 |
+  | code | hit@3 | 0.30 | 0.40 | 0.50 | 0.70 | 0.50 |
+  | code | hit@5 | 0.40 | 0.70 | 0.60 | 0.90 | 0.70 |
+  | code | mrr | 0.280 | 0.424 | 0.404 | 0.645 | 0.539 |
+  | code | ndcg@10 | 0.364 | 0.504 | 0.485 | 0.730 | 0.645 |
+  | entity | hit@3 | 0.80 | 0.70 | 0.80 | 0.90 | 0.70 |
+  | entity | hit@5 | 0.80 | 0.70 | 0.80 | 0.90 | 0.70 |
+  | entity | mrr | 0.812 | 0.450 | 0.616 | 0.804 | 0.725 |
+  | entity | ndcg@10 | 0.800 | 0.532 | 0.686 | 0.826 | 0.762 |
+  | entity | separation | 0.156 | 0.225 | 0.254 | 0.213 | 0.246 |
+  | held-out (n=6) | mrr | 0.444 | 0.333 | 0.387 | 0.630 | 0.548 |
+
+  Reading (observations only — the formal Pareto verdict is ticket 10's
+  `report`): **no single model dominates.** Text retrieval is a near-tie
+  between E2 (mrr 0.801) and the nomic baseline E0 (0.787) — the stack being
+  replaced holds its own on prose. Code is E3's workload by a wide margin
+  (mrr 0.645 / ndcg 0.730 vs E4 0.539 and everyone else ≤0.50; E0 worst at
+  0.280 — the current stack is the *worst* code retriever, which alone
+  justifies the thread). Entity MRR favors E0 (0.812) ≈ E3 (0.804), but
+  separation tells the opposite story: E0 is the *worst* hard-negative
+  pusher (0.156 vs E2 0.254, E4 0.246) — it wins entity by surface matching,
+  exactly what the separation metric exists to catch (story 8). Held-out
+  (n=6 — indicative, not decision-grade): E3 0.630 > E4 0.548 > E0 0.444 >
+  E2 0.387 > E1 0.333. Prefix discipline (E1→E2, the story-8 A/B): helps
+  text (+0.042 mrr) and entity (+0.166 mrr, +0.029 separation), costs code a
+  little (−0.020 mrr, hit@5 0.70→0.60). EmbeddingGemma-300M's overall shape
+  (best code, best held-out, ~equal-best entity, smallest/fastest) comes
+  with the survey's known 2k-ctx caveat for large files — the chunk sweep
+  (ticket 08) is where that interacts with chunk size.
+
+  Transport findings recorded during these runs (ticket 06 side product):
+  ollama 0.40.19's tokenizer service resets on a single ~1,835-text
+  /v1/embeddings request when the model runner is cold (twice, ~2m50s, HTTP
+  400 'connection reset by peer') and succeeds warm — the client now
+  sub-batches at 256 texts (measure-embeddings.py EMBED_BATCH_TEXTS,
+  commit d09ac79). Batch-independence verified empirically: E0's batched
+  record is metric-identical to the earlier single-request run
+  (`runs/...E0/results-onebatch.json`). This gotcha generalizes to any
+  ollama embeddings consumer on this box — promote to docs/operations.md
+  at thread close per the promotion rule.
+
+  Open items carried: timing runs (ticket 07) now measure the same five
+  configs under the batched client; chunk sweep (08) revisits the 2k-ctx
+  truncation caveat; dimension sweep (09) gets its truncation targets from
+  these winners; an arctic query-prefix arm (`query: `, per its card) is a
+  possible E5+ config if entity/code separation matters to the final verdict.

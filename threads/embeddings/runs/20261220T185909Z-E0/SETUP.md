@@ -1,0 +1,12 @@
+# SETUP — E0: nomic-embed-text
+
+- run: 2026-12-20T20:01:00Z → 2026-12-20T20:02:46Z UTC (wall 106s, model load included)
+- command: `measure-embeddings.py score --corpora code.jsonl + text.jsonl --golden golden/golden-v1.json --embedder ollama --candidate E0`
+- script: measure-embeddings.py @ d09ac79; ollama 0.40.19 (docker), model id 0a109f422b47
+- config: {"model": "nomic-embed-text", "base_url": "http://127.0.0.1:11434/v1", "dims": 768, "query_prefix": null, "truncate": null}
+- VRAM (nvidia-smi, before→after, lived-in desktop; residual models may be resident — unload lag between runs, all placements 100% GPU): 2735→3177 MiB
+- transport: /v1/embeddings, sub-batches of 256 texts (EMBED_BATCH_TEXTS), one query batch (30 texts, prefixed iff E2); timeout 600s per request
+- corpus: code.jsonl 915 + text.jsonl 920 units = 1,835 texts (sha256 e53e694b02f7, 645843f7b7bb); golden ratified golden-v1.json (sha256 3ef299d0a109)
+- context caveat: per-model default ctx (2k for nomic/gemma, 8k/32k otherwise); corpora's longest unit 7.6k chars (~2k tokens), 8 units >6k chars — possible truncation on 2k-ctx candidates, equal texts across candidates (see log)
+- note: Batched re-run of the same candidate; the earlier single-request run (113s wall, results-onebatch.json in this dir) produced identical metrics — the measured batch-independence check.
+- record: results.json (schema results/1); scoring deterministic — this is one run per config, not a 3-run matrix (that discipline is ticket 07's timing runs)
