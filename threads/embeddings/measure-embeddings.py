@@ -36,6 +36,7 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+from collections import namedtuple
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,6 +45,15 @@ from urllib.parse import quote
 THREAD_DIR = Path(__file__).resolve().parent
 REPO_ROOT = THREAD_DIR.parents[1]
 WORKLOADS = ("text", "code", "entity")
+# Workloads the corpus subcommand can harvest. Entities have no separate
+# corpus: entity golden items reference units of the text corpus.
+CORPUS_WORKLOADS = ("code", "text")
+
+# Per-corpus harvest facts behind the provenance line; units is the count of
+# distinct content hashes.
+HarvestSummary = namedtuple(
+    "HarvestSummary", ("chunk_rows", "units", "models_seen", "last_indexed_at")
+)
 RANK_CUTOFFS = (3, 5)
 NDCG_K = 10
 AGG_KEYS = ("hit@3", "hit@5", "mrr", "ndcg@10")
@@ -269,31 +279,29 @@ def readonly_store(db_path):
     if not path.is_file():
         raise SystemExit(f"corpus: no such store: {path}")
     sidecars = [Path(str(path) + suffix) for suffix in ("-wal", "-shm")]
-    if not any(sidecar.exists() for sidecar in sidecars):
-        con = sqlite3.connect(f"file:{quote(str(path))}?mode=ro", uri=True)
-        con.execute("PRAGMA query_only = ON")
-        try:
-            yield con
-        finally:
-            con.close()
-        return
-    with tempfile.TemporaryDirectory(prefix="corpus-snapshot-") as tmp:
+    tmp = None
+    store_path = path
+    if any(sidecar.exists() for sidecar in sidecars):
+        tmp = tempfile.TemporaryDirectory(prefix="corpus-snapshot-")
         for file_path in [path, *sidecars]:
             if file_path.exists():
-                shutil.copyfile(file_path, Path(tmp) / file_path.name)
-        con = sqlite3.connect(f"file:{quote(str(Path(tmp) / path.name))}?mode=ro", uri=True)
-        con.execute("PRAGMA query_only = ON")
-        try:
-            yield con
-        finally:
-            con.close()
+                shutil.copyfile(file_path, Path(tmp.name) / file_path.name)
+        store_path = Path(tmp.name) / path.name
+    con = sqlite3.connect(f"file:{quote(str(store_path))}?mode=ro", uri=True)
+    con.execute("PRAGMA query_only = ON")
+    try:
+        yield con
+    finally:
+        con.close()
+        if tmp is not None:
+            tmp.cleanup()
 
 
 def harvest_units(con, language=None, workload=None):
     """Read chunks joined to their embeddings. Returns (unit records sorted
-    by id, counts). One record per distinct content_hash — the plugin stores
-    one embedding per unique text, so several chunks may share a hash; the
-    representative is the min (file_path, start_line, end_line, name,
+    by id, HarvestSummary). One record per distinct content_hash — the plugin
+    stores one embedding per unique text, so several chunks may share a hash;
+    the representative is the min (file_path, start_line, end_line, name,
     chunk_id), picked deterministically so re-runs are byte-identical."""
     sql = """
         SELECT c.content_hash, c.file_path, c.node_type, c.name, c.language,
@@ -327,11 +335,14 @@ def harvest_units(con, language=None, workload=None):
         prev = by_hash.get(content_hash)
         if prev is None or key < prev[0]:
             by_hash[content_hash] = (key, unit, model, created_at)
-    units = [entry[1] for _, entry in sorted(by_hash.items())]
-    models_seen = sorted({entry[2] for entry in by_hash.values()})
-    last_indexed_at = max((entry[3] for entry in by_hash.values()), default=None)
-    return units, {"chunk_rows": len(rows), "units": len(units),
-                   "models_seen": models_seen, "last_indexed_at": last_indexed_at}
+    records = [entry[1] for _, entry in sorted(by_hash.items())]
+    summary = HarvestSummary(
+        chunk_rows=len(rows),
+        units=len(records),
+        models_seen=sorted({entry[2] for entry in by_hash.values()}),
+        last_indexed_at=max((entry[3] for entry in by_hash.values()), default=None),
+    )
+    return records, summary
 
 
 def cmd_corpus(args):
@@ -341,7 +352,9 @@ def cmd_corpus(args):
             "('schema_version', 'index.createdAt', 'index.embeddingProvider',"
             " 'index.embeddingModel', 'index.embeddingDimensions')"
         ).fetchall())
-        units, counts = harvest_units(con, language=args.language, workload=args.workload)
+        records, summary = harvest_units(
+            con, language=args.language, workload=args.workload
+        )
 
     provenance = {
         "schema": "corpus-jsonl/1",
@@ -354,25 +367,25 @@ def cmd_corpus(args):
             "provider": meta.get("index.embeddingProvider"),
             "model": meta.get("index.embeddingModel"),
             "dimensions": int(meta["index.embeddingDimensions"]) if "index.embeddingDimensions" in meta else None,
-            "models_seen": counts["models_seen"],
+            "models_seen": summary.models_seen,
         },
         "index_created_at": meta.get("index.createdAt"),
         "last_indexed_at": (
-            iso_utc(counts["last_indexed_at"])
-            if counts["last_indexed_at"] is not None else None
+            iso_utc(summary.last_indexed_at)
+            if summary.last_indexed_at is not None else None
         ),
-        "counts": {"chunk_rows": counts["chunk_rows"], "units": counts["units"]},
+        "counts": {"chunk_rows": summary.chunk_rows, "units": summary.units},
     }
     lines = [json.dumps(provenance, separators=(",", ":"))]
-    lines += [json.dumps(unit, separators=(",", ":")) for unit in units]
+    lines += [json.dumps(unit, separators=(",", ":")) for unit in records]
     out = args.out.expanduser()
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.name + ".tmp")
     tmp.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
     os.replace(tmp, out)
     print(
-        f"corpus: wrote {counts['units']} units "
-        f"({counts['chunk_rows']} chunk rows) -> {out}",
+        f"corpus: wrote {summary.units} units "
+        f"({summary.chunk_rows} chunk rows) -> {out}",
         file=sys.stderr,
     )
 
@@ -431,7 +444,7 @@ def make_parser():
     p_corpus.add_argument("--db", type=Path, required=True, help="plugin store codebase.db to harvest")
     p_corpus.add_argument("--out", type=Path, required=True, help="frozen JSONL output path")
     p_corpus.add_argument(
-        "--workload", choices=["code", "text"], required=True,
+        "--workload", choices=CORPUS_WORKLOADS, required=True,
         help="workload label stamped on every unit",
     )
     p_corpus.add_argument(

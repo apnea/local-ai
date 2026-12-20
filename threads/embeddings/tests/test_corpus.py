@@ -68,11 +68,17 @@ def make_store(db_path, metadata=(), chunks=(), embeddings=()):
         con.execute(CHUNKS_DDL)
         con.execute(EMBEDDINGS_DDL)
         con.execute(METADATA_DDL)
-        con.executemany("INSERT INTO metadata VALUES (?, ?)", metadata)
-        con.executemany("INSERT INTO chunks VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)", chunks)
-        con.executemany("INSERT INTO embeddings VALUES (?, ?, ?, ?, ?)", [
-            (h, b"\x00" * 8, text, model, ts) for (h, text, model, ts) in embeddings
-        ])
+        con.executemany("INSERT INTO metadata (key, value) VALUES (?, ?)", metadata)
+        con.executemany(
+            "INSERT INTO chunks (chunk_id, content_hash, file_path, start_line,"
+            " end_line, node_type, name, language) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            chunks,
+        )
+        con.executemany(
+            "INSERT INTO embeddings (content_hash, embedding, chunk_text, model,"
+            " created_at) VALUES (?, ?, ?, ?, ?)",
+            [(h, b"\x00" * 8, text, model, ts) for (h, text, model, ts) in embeddings],
+        )
         con.commit()
     finally:
         con.close()
@@ -243,7 +249,8 @@ class CorpusDedup(unittest.TestCase):
         self.assertEqual(len(units), 1)
         unit = units[0]
         self.assertEqual(unit["id"], "h-dup")
-        # Representative: min (file_path, start_line) — alpha.rs:5, not zeta.rs:40.
+        # Representative: min (file_path, start_line, end_line, name,
+        # chunk_id) — alpha.rs:5 (chunk-c) wins over alpha.rs:10, zeta.rs:40.
         self.assertEqual(unit["file_path"], "alpha.rs")
         self.assertEqual(unit["start_line"], 5)
         self.assertEqual(unit["end_line"], 8)
@@ -281,13 +288,15 @@ class CorpusReadOnly(unittest.TestCase):
             writer.execute(EMBEDDINGS_DDL)
             writer.execute(METADATA_DDL)
             writer.execute(
-                "INSERT INTO chunks VALUES ('chunk-w', 'h-wal', 'live.rs', 1, 2,"
-                " 'function', 'wal_fn', 'rust', NULL, NULL, NULL, NULL, NULL,"
-                " NULL, NULL, NULL, NULL)"
+                "INSERT INTO chunks (chunk_id, content_hash, file_path,"
+                " start_line, end_line, node_type, name, language) VALUES"
+                " ('chunk-w', 'h-wal', 'live.rs', 1, 2, 'function', 'wal_fn',"
+                " 'rust')"
             )
             # Committed into the WAL, not checkpointed into the main db.
             writer.execute(
-                "INSERT INTO embeddings VALUES ('h-wal', ?, 'fn wal_fn() {}',"
+                "INSERT INTO embeddings (content_hash, embedding, chunk_text,"
+                " model, created_at) VALUES ('h-wal', ?, 'fn wal_fn() {}',"
                 " 'nomic-embed-text', 1796764429)",
                 (b"\x00" * 8,),
             )
