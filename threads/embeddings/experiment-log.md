@@ -51,8 +51,10 @@ Labels are claimed here before use; the run dir + SETUP.md carry the specifics.
 
 _(none yet — scaffold: ticket #03. The `score` subcommand runs end-to-end on the
 bundled fixtures (`fixtures/`) with the stub embedder; the results-record schema it
-emits is `results/1`: embedder + dims, corpus/golden provenance (path + sha256 +
-ratification flag), per-workload metrics, blended metrics, held-out subset metrics.)_
+emits is `results/1`: embedder + dims, corpus/golden provenance (repo-relative path +
+sha256 + ratification flag), per-workload metrics, held-out subset metrics. No
+blended block: per-workload scores are the decision surface, per the spec's user
+story 7.)_
 
 Open items carried into the next tickets:
 

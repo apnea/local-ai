@@ -34,6 +34,7 @@ import sys
 from pathlib import Path
 
 THREAD_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THREAD_DIR.parents[1]
 WORKLOADS = ("text", "code", "entity")
 RANK_CUTOFFS = (3, 5)
 NDCG_K = 10
@@ -89,11 +90,7 @@ def cosine(a, b):
     dot = sum(x * y for x, y in zip(a, b))
     if not dot:
         return 0.0
-    na = math.sqrt(sum(x * x for x in a))
-    nb = math.sqrt(sum(y * y for y in b))
-    if not na or not nb:
-        return 0.0
-    return dot / (na * nb)
+    return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
 
 
 def load_corpus(path):
@@ -211,10 +208,9 @@ def score_all(corpus, golden, embedder):
             per_workload[wl] = agg
 
     held_out = [m for (item, m) in per_item.values() if item.get("held_out")]
-    record_metrics = {
-        "per_workload": per_workload,
-        "blended": aggregate([m for _, m in per_item.values()]),
-    }
+    # Per-workload scores are the decision surface (spec user story 7: no
+    # blended score); held-out is the untuned subset (story 5).
+    record_metrics = {"per_workload": per_workload}
     if held_out:
         record_metrics["held_out"] = aggregate(held_out)
     return record_metrics
@@ -229,9 +225,9 @@ def cmd_score(args):
     record = {
         "schema": "results/1",
         "embedder": {"name": embedder.name, "params": {}, "dims": embedder.dims},
-        "corpus": {"path": str(args.corpus), "sha256": file_sha256(args.corpus)},
+        "corpus": {"path": display_path(args.corpus), "sha256": file_sha256(args.corpus)},
         "golden": {
-            "path": str(args.golden),
+            "path": display_path(args.golden),
             "sha256": file_sha256(args.golden),
             "ratified": ratified,
         },
@@ -245,6 +241,16 @@ def cmd_score(args):
 
 def file_sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def display_path(path):
+    """Repo-root-relative when possible, so results records stay byte-stable
+    across machines (the sha256 carries content identity; the path is only
+    provenance for humans)."""
+    try:
+        return str(Path(path).resolve().relative_to(REPO_ROOT))
+    except ValueError:
+        return str(path)
 
 
 def make_embedder(name):

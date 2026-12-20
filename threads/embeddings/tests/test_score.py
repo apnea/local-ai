@@ -47,18 +47,22 @@ class ScoreRecord(unittest.TestCase):
         self.assertEqual(record["golden"]["sha256"], sha256(GOLDEN))
         self.assertFalse(record["golden"]["ratified"])
         metrics = record["metrics"]
-        for block in ("per_workload", "blended", "held_out"):
+        for block in ("per_workload", "held_out"):
             self.assertIn(block, metrics)
+        self.assertNotIn("blended", metrics)
         self.assertEqual(
             sorted(metrics["per_workload"]), ["code", "entity", "text"]
         )
         for block in list(metrics["per_workload"].values()) + [
-            metrics["blended"],
             metrics["held_out"],
         ]:
             for key in METRIC_KEYS:
                 self.assertIn(key, block)
         self.assertIn("separation", metrics["per_workload"]["entity"])
+        # Provenance paths are repo-relative so records stay portable.
+        self.assertEqual(
+            record["corpus"]["path"], "threads/embeddings/fixtures/corpus-fixture.json"
+        )
 
 
 class ScoreMetrics(unittest.TestCase):
@@ -102,14 +106,8 @@ class ScoreMetrics(unittest.TestCase):
         self.assertEqual(entity["mrr"], 1.0)
         self.assertAlmostEqual(entity["separation"], 2 / math.sqrt(8), places=6)
 
-    def test_blended_and_held_out(self):
-        metrics = self.record["metrics"]
-        self.assertEqual(metrics["blended"]["n"], 5)
-        self.assertAlmostEqual(metrics["blended"]["mrr"], 0.9, places=6)
-        self.assertAlmostEqual(
-            metrics["blended"]["ndcg@10"], (4 + 1 / math.log2(3)) / 5, places=6
-        )
-        held = metrics["held_out"]
+    def test_held_out_subset(self):
+        held = self.record["metrics"]["held_out"]
         self.assertEqual(held["n"], 1)
         self.assertEqual(held["mrr"], 1.0)
 

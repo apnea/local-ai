@@ -25,6 +25,8 @@ _Avoid_: trial, phase
 **Run**:
 One execution of a measure script; raw dumps to the thread's `runs/`. A full matrix
 is three runs of one experiment's config. The run label names the config, not the run.
+Executions that emit no dump — seam tests, fixture scoring during development — are
+not Runs.
 _Avoid_: execution
 
 **Run label**:
