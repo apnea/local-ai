@@ -105,11 +105,13 @@ encoder (Option A), split containers only if evals show a win; openai §8's two-
 (GPU generalist + CPU code specialist) is explicitly "a target to test". Sequence: benchmark Papr vs
 Qwen3 on a fixed code query set first (openai Q2); adopt the split only on a measured win.
 
-**Open discrepancy to resolve before benchmarking:** gemini assumes the 1070 is **dedicated solely to
-embeddings**; openai §2 inherits this note's shared-GPU premise ("may also be needed by the local
-generative model") and adds contention tests. This changes deployment shape (two pinned containers
-vs contention discipline) and whether the TEI-CPU fallback matters at all. Confirm the intended GPU
-allocation first — the two notes cannot both be assumed.
+**GPU allocation — resolved 2026-12-20 (owner decision):** the 1070 is **dedicated to embeddings**;
+openai §2's shared-GPU premise and its contention tests are dropped from the plan. CPU stays in as a
+secondary arm because throughput claims exist there: TEI CPU build (its ~285 texts/s claim), Papr
+ONNX int8 (needs a small HTTP wrapper for shared serving — FastEmbed itself stays skipped per
+above), and a llama-server CPU-only GGUF run as a datapoint. Measure bulk-index throughput and
+interactive latency separately; expectation: 0.6B-class on this i5 ≈ tens of texts/s **E** vs GPU
+hundreds, so CPU suits incremental re-indexing, not full-corpus re-embeds.
 
 **Methodology is owned by the companions:** gemini §3–4 is the fast deterministic screen (30-item
 golden set → throughput/VRAM at concurrency 16–32 → Hit@K / MRR / cosine separation → Pareto
