@@ -209,13 +209,12 @@ class ScoreDump(unittest.TestCase):
 
 
 class UnimplementedSubcommands(unittest.TestCase):
-    def test_unimplemented_subcommands_exit_2_with_note(self):
-        # corpus (tests/test_corpus.py) and time (tests/test_time.py) are
-        # implemented; report is still a stub (ticket 10).
-        proc = run_cli("report")
-        self.assertEqual(proc.returncode, 2)
-        self.assertIn("not implemented", proc.stderr)
-        self.assertEqual(proc.stdout, "")
+    def test_all_subcommands_are_implemented(self):
+        # corpus (tests/test_corpus.py), time (tests/test_time.py) and
+        # report (tests/test_report.py) are all implemented now.
+        help_text = run_cli("--help").stdout
+        for name in ("score", "corpus", "variants", "time", "report"):
+            self.assertIn(name, help_text)
 
 
 class ScoreVariantMapping(unittest.TestCase):

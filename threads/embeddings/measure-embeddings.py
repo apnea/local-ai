@@ -1336,6 +1336,227 @@ def cmd_time(args):
     write_json_record(out_dir / "timing.json", summary)
 
 
+# --- report (ticket 10, #12) -------------------------------------------------
+# Renders the per-workload Pareto table across recorded results (results/1)
+# and timing (timing/1) records in the thread's runs/ dirs. The verdict itself
+# lives in the experiment log; this table is its evidence surface.
+
+QUALITY_AXES = ("hit@3", "hit@5", "mrr", "ndcg@10")
+SPEED_AXES = ("bulk_texts_per_s", "latency_p50_ms")
+# Latency is the one axis where lower wins.
+LOWER_BETTER_AXES = ("latency_p50_ms",)
+
+
+def dominates(a, b, lower_better=()):
+    """True if vector a dominates vector b: no axis worse (accounting for
+    lower-is-better axes) and at least one strictly better. Equal vectors
+    do not dominate."""
+    strictly_better = False
+    for i, (x, y) in enumerate(zip(a, b)):
+        if i in lower_better:
+            if x > y:
+                return False
+            if x < y:
+                strictly_better = True
+        else:
+            if x < y:
+                return False
+            if x > y:
+                strictly_better = True
+    return strictly_better
+
+
+def median(values):
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[mid]
+    return (ordered[mid - 1] + ordered[mid]) / 2
+
+
+def load_json_document(path, schema, record=None):
+    """Read a JSON record loudly: parse failures and schema mismatches name
+    the file and what was expected — a malformed run record must never pass
+    for evidence."""
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise SystemExit(f"{path}: not parseable as JSON: {error}")
+    if not isinstance(doc, dict) or doc.get("schema") != schema:
+        got = doc.get("schema") if isinstance(doc, dict) else type(doc).__name__
+        raise SystemExit(f"{path}: expected schema {schema}, got {got!r}")
+    if record is not None and doc.get("record") != record:
+        raise SystemExit(
+            f"{path}: expected record {record!r}, got {doc.get('record')!r}"
+        )
+    return doc
+
+
+def load_report_rows(runs_dirs):
+    """Scan runs dirs for results.json (schema results/1) records; join each
+    row with its run dir's timing.json (schema timing/1 summary) when one
+    exists. The row label is the run dir's suffix after the UTC stamp, with
+    a '-time' suffix stripped (timing dirs share the config label)."""
+    rows = []
+    timings = 0
+    for runs_dir in runs_dirs:
+        runs_dir = Path(runs_dir).expanduser()
+        if not runs_dir.is_dir():
+            raise SystemExit(f"report: no such runs directory: {runs_dir}")
+        for run_dir in sorted(p for p in runs_dir.iterdir() if p.is_dir()):
+            results_path = run_dir / "results.json"
+            if not results_path.is_file():
+                continue
+            record = load_json_document(results_path, "results/1")
+            row = {
+                "dir": run_dir.name,
+                "label": run_dir.name.split("-", 1)[1].removesuffix("-time"),
+                "model": record["embedder"].get("params", {}).get("model"),
+                "dims": record["embedder"].get("dims"),
+                "corpus": tuple(record["corpus"]["paths"]),
+                "metrics": record["metrics"],
+                "speed": {},
+            }
+            timing_path = run_dir / "timing.json"
+            if timing_path.is_file():
+                timing = load_json_document(
+                    timing_path, "timing/1", record="timing-summary"
+                )
+                timings += 1
+                by_concurrency = {}
+                for entry in timing["bulk"]:
+                    by_concurrency.setdefault(entry["concurrency"], []).append(
+                        entry["texts_per_s"]
+                    )
+                if by_concurrency:
+                    top = max(by_concurrency)
+                    row["speed"]["bulk_texts_per_s"] = median(by_concurrency[top])
+                p50s = {
+                    entry["concurrency"]: entry["p50_ms"]
+                    for entry in timing["latency"]
+                }
+                if p50s:
+                    row["speed"]["latency_p50_ms"] = p50s[min(p50s)]
+            rows.append(row)
+    if not rows:
+        raise SystemExit(
+            f"report: no results/1 records found under "
+            f"{', '.join(str(d) for d in runs_dirs)}"
+        )
+    return rows, timings
+
+
+def workload_axes(row, workload):
+    """The dominance axes this row reports for a workload: the four quality
+    metrics, separation when the record carries it, and speed when a timing
+    record was joined."""
+    block = row["metrics"].get("per_workload", {}).get(workload, {})
+    axes = {key: block[key] for key in QUALITY_AXES if key in block}
+    if "separation" in block:
+        axes["separation"] = block["separation"]
+    axes.update(row["speed"])
+    return axes
+
+
+def is_dominated(row, others, workload):
+    """Pareto check within a workload and identical corpus set: another row
+    dominates this one when it reports every axis this row reports and is
+    no worse on any (strictly better on at least one). Rows reporting fewer
+    axes never dominate; unknown axes never rescue a row either — the
+    comparison runs on the dominated row's reported axes."""
+    axes = workload_axes(row, workload)
+    names = list(axes)
+    for other in others:
+        if other is row or other["corpus"] != row["corpus"]:
+            continue
+        other_axes = workload_axes(other, workload)
+        if any(name not in other_axes for name in names):
+            continue
+        a = [other_axes[name] for name in names]
+        b = [axes[name] for name in names]
+        lower = tuple(
+            i for i, name in enumerate(names) if name in LOWER_BETTER_AXES
+        )
+        if dominates(a, b, lower_better=lower):
+            return True
+    return False
+
+
+def cmd_report(args):
+    runs_dirs = args.runs or [THREAD_DIR / "runs"]
+    rows, timings = load_report_rows(runs_dirs)
+    workloads = [
+        wl for wl in WORKLOADS
+        if any(wl in row["metrics"].get("per_workload", {}) for row in rows)
+    ]
+    if not workloads:
+        raise SystemExit(
+            "report: results records carry no per-workload metrics "
+            f"under {', '.join(str(d) for d in runs_dirs)}"
+        )
+    print("# embeddings Pareto report")
+    print()
+    print(
+        f"Source: {', '.join(str(d) for d in runs_dirs)} — "
+        f"{len(rows)} results records, {timings} timing summaries."
+    )
+    print()
+    print(
+        "Dominance: within a workload and identical corpus set, over the "
+        "axes both rows report (quality metrics and separation "
+        "higher-better, bulk texts/s higher-better, latency p50 "
+        "lower-better). A row reporting fewer axes never dominates; rows "
+        "without a timing record are compared on their reported axes only."
+    )
+    for workload in workloads:
+        present = [
+            row for row in rows
+            if workload in row["metrics"].get("per_workload", {})
+        ]
+        print()
+        print(f"## {workload}")
+        print()
+        sep_present = any(
+            "separation" in workload_axes(row, workload) for row in present
+        )
+        headers = ["label", "model", "dims", "corpus", *QUALITY_AXES]
+        if sep_present:
+            headers.append("separation")
+        headers += ["bulk t/s", "p50 ms", "dominated"]
+        print("| " + " | ".join(headers) + " |")
+        print("|" + "---|" * len(headers))
+        for row in present:
+            block = row["metrics"]["per_workload"][workload]
+            corpus = "+".join(Path(p).name for p in row["corpus"])
+            cells = [
+                row["label"],
+                row["model"] or "-",
+                "-" if row["dims"] is None else str(row["dims"]),
+                corpus,
+            ]
+            cells += [
+                "-" if key not in block else f"{block[key]:.3f}"
+                for key in QUALITY_AXES
+            ]
+            if sep_present:
+                cells.append(
+                    "-" if "separation" not in block
+                    else f"{block['separation']:.3f}"
+                )
+            cells.append(
+                "-" if "bulk_texts_per_s" not in row["speed"]
+                else f"{row['speed']['bulk_texts_per_s']:.1f}"
+            )
+            cells.append(
+                "-" if "latency_p50_ms" not in row["speed"]
+                else f"{row['speed']['latency_p50_ms']:.1f}"
+            )
+            cells.append(
+                "yes" if is_dominated(row, present, workload) else ""
+            )
+            print("| " + " | ".join(cells) + " |")
+
+
 def file_sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -1388,14 +1609,6 @@ def make_embedder(name, candidate=None, truncate=None):
             truncate=truncate,
         )
     raise SystemExit(f"unknown embedder {name!r}")
-
-
-def not_implemented(name, ticket):
-    def handler(_args):
-        print(f"{name}: not implemented yet (ticket #{ticket})", file=sys.stderr)
-        raise SystemExit(2)
-
-    return handler
 
 
 def make_parser():
@@ -1543,8 +1756,22 @@ def make_parser():
     )
     p_time.set_defaults(func=cmd_time)
 
-    p_report = sub.add_parser("report", help="per-workload Pareto report (ticket #10)")
-    p_report.set_defaults(func=not_implemented("report", 10))
+    p_report = sub.add_parser(
+        "report",
+        help="per-workload Pareto report (ticket #10)",
+        description=(
+            "Render the per-workload Pareto table across recorded runs:"
+            " results/1 records joined with timing/1 summaries from the"
+            " runs dirs, quality vs bulk throughput and query latency,"
+            " Pareto-dominated configs marked. The verdict itself lives in"
+            " the experiment log; this table is its evidence surface."
+        ),
+    )
+    p_report.add_argument(
+        "--runs", type=Path, action="append", default=None,
+        help="runs directory to scan (repeatable; default: the thread's runs/)",
+    )
+    p_report.set_defaults(func=cmd_report)
 
     return parser
 
