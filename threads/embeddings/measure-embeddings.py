@@ -1674,15 +1674,30 @@ def load_json_document(path, schema, record=None):
 
 def load_report_rows(runs_dirs):
     """Scan runs dirs for results.json (schema results/1) records; join each
-    row with its run dir's timing.json (schema timing/1 summary) when one
-    exists. The row label is the run dir's suffix after the UTC stamp, with
-    a '-time' suffix stripped (timing dirs share the config label)."""
-    rows = []
-    timings = 0
+    row with a timing/1 summary when one exists — first from the row's own
+    dir, else from a timing-only dir whose label matches (the `-time` dirs
+    hold ticket 07's records; the label is the run dir's suffix after the
+    UTC stamp, with a `-time` suffix stripped)."""
+    timings = {}
+    timing_docs = {}
     for runs_dir in runs_dirs:
         runs_dir = Path(runs_dir).expanduser()
         if not runs_dir.is_dir():
             raise SystemExit(f"report: no such runs directory: {runs_dir}")
+        for run_dir in sorted(p for p in runs_dir.iterdir() if p.is_dir()):
+            timing_path = run_dir / "timing.json"
+            if not timing_path.is_file():
+                continue
+            timing_docs[run_dir] = load_json_document(
+                timing_path, "timing/1", record="timing-summary"
+            )
+            label = run_dir.name.split("-", 1)[1].removesuffix("-time")
+            if label not in timings:  # first in dir-name order wins
+                timings[label] = timing_docs[run_dir]
+    rows = []
+    joined = 0
+    for runs_dir in runs_dirs:
+        runs_dir = Path(runs_dir).expanduser()
         for run_dir in sorted(p for p in runs_dir.iterdir() if p.is_dir()):
             results_path = run_dir / "results.json"
             if not results_path.is_file():
@@ -1697,33 +1712,38 @@ def load_report_rows(runs_dirs):
                 "metrics": record["metrics"],
                 "speed": {},
             }
-            timing_path = run_dir / "timing.json"
-            if timing_path.is_file():
-                timing = load_json_document(
-                    timing_path, "timing/1", record="timing-summary"
-                )
-                timings += 1
-                by_concurrency = {}
-                for entry in timing["bulk"]:
-                    by_concurrency.setdefault(entry["concurrency"], []).append(
-                        entry["texts_per_s"]
-                    )
-                if by_concurrency:
-                    top = max(by_concurrency)
-                    row["speed"]["bulk_texts_per_s"] = median(by_concurrency[top])
-                p50s = {
-                    entry["concurrency"]: entry["p50_ms"]
-                    for entry in timing["latency"]
-                }
-                if p50s:
-                    row["speed"]["latency_p50_ms"] = p50s[min(p50s)]
+            # Same-dir timing wins; else the label-matched `-time` dir's
+            # summary splices onto the row (ticket 07 timing lives apart
+            # from the bake-off/sweep results it belongs to).
+            timing = timing_docs.get(run_dir) or timings.get(row["label"])
+            if timing is not None:
+                _attach_speed(row, timing)
+                joined += 1
             rows.append(row)
     if not rows:
         raise SystemExit(
             f"report: no results/1 records found under "
             f"{', '.join(str(d) for d in runs_dirs)}"
         )
-    return rows, timings
+    return rows, joined
+
+
+def _attach_speed(row, timing):
+    """Bulk texts/s = median at the highest bulk concurrency recorded;
+    latency p50 = the c=1 (lowest) level — interactive feel."""
+    by_concurrency = {}
+    for entry in timing["bulk"]:
+        by_concurrency.setdefault(entry["concurrency"], []).append(
+            entry["texts_per_s"]
+        )
+    if by_concurrency:
+        top = max(by_concurrency)
+        row["speed"]["bulk_texts_per_s"] = median(by_concurrency[top])
+    p50s = {
+        entry["concurrency"]: entry["p50_ms"] for entry in timing["latency"]
+    }
+    if p50s:
+        row["speed"]["latency_p50_ms"] = p50s[min(p50s)]
 
 
 def workload_axes(row, workload):

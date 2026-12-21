@@ -179,6 +179,30 @@ class ReportEntitySeparation(unittest.TestCase):
             self.assertIn("0.254", proc.stdout)
 
 
+class ReportTimingJoin(unittest.TestCase):
+    def test_timing_only_dir_joins_by_label(self):
+        # Ticket 07's timing lives in its own `-time` dirs (no results.json);
+        # the row joins by config label.
+        with tempfile.TemporaryDirectory() as tmp:
+            runs = Path(tmp) / "runs"
+            results_dir = runs / "20261221T000000Z-E0"
+            results_dir.mkdir(parents=True)
+            (results_dir / "results.json").write_text(json.dumps(
+                results_record("E0", "nomic", 768,
+                               {"text": quality(0.9, 0.9, 0.8, 0.8)})))
+            time_dir = runs / "20261221T000100Z-E0-time"
+            time_dir.mkdir()
+            (time_dir / "timing.json").write_text(json.dumps(timing_summary(
+                "E0", bulk=[(16, 1, 20.0), (32, 1, 24.0)],
+                latency=[(1, 33.0)])))
+            proc = run_cli("report", "--runs", str(runs))
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            row = next(l for l in proc.stdout.splitlines()
+                       if l.startswith("| E0 "))
+            self.assertIn("24.0", row)
+            self.assertIn("33.0", row)
+
+
 class ReportMissingRecords(unittest.TestCase):
     def test_no_records_fails_loudly(self):
         with tempfile.TemporaryDirectory() as tmp:
