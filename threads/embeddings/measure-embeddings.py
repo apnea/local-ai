@@ -1709,6 +1709,11 @@ def load_report_rows(runs_dirs):
                 "model": record["embedder"].get("params", {}).get("model"),
                 "dims": record["embedder"].get("dims"),
                 "corpus": tuple(record["corpus"]["paths"]),
+                # Corpus-set identity is order-insensitive: the bake-off was
+                # recorded `code+text`, the sweeps `text-variant+code` — the
+                # same file set is one dominance group regardless of CLI
+                # argument order.
+                "corpus_key": tuple(sorted(record["corpus"]["paths"])),
                 "metrics": record["metrics"],
                 "speed": {},
             }
@@ -1767,7 +1772,7 @@ def is_dominated(row, others, workload):
     axes = workload_axes(row, workload)
     names = list(axes)
     for other in others:
-        if other is row or other["corpus"] != row["corpus"]:
+        if other is row or other["corpus_key"] != row["corpus_key"]:
             continue
         other_axes = workload_axes(other, workload)
         if any(name not in other_axes for name in names):

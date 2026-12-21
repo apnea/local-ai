@@ -202,6 +202,28 @@ class ReportTimingJoin(unittest.TestCase):
             self.assertIn("24.0", row)
             self.assertIn("33.0", row)
 
+    def test_corpus_group_is_order_insensitive(self):
+        # Same two corpus files recorded in opposite CLI order (bake-off
+        # code+text vs sweep text+code) are one dominance group: B dominates
+        # A on quality, so A is marked regardless of path order.
+        with tempfile.TemporaryDirectory() as tmp:
+            runs = Path(tmp) / "runs"
+            a = runs / "20261221T000000Z-A"
+            a.mkdir(parents=True)
+            (a / "results.json").write_text(json.dumps(results_record(
+                "A", "ma", 768, {"code": quality(0.3, 0.4, 0.3, 0.3)},
+                corpus_paths=("text.jsonl", "code.jsonl"))))
+            b = runs / "20261221T000100Z-B"
+            b.mkdir(parents=True)
+            (b / "results.json").write_text(json.dumps(results_record(
+                "B", "mb", 768, {"code": quality(0.7, 0.9, 0.6, 0.7)},
+                corpus_paths=("code.jsonl", "text.jsonl"))))
+            proc = run_cli("report", "--runs", str(runs))
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            a_row = next(l for l in proc.stdout.splitlines()
+                         if l.startswith("| A "))
+            self.assertIn("yes", a_row)
+
 
 class ReportMissingRecords(unittest.TestCase):
     def test_no_records_fails_loudly(self):
