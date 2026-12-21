@@ -43,7 +43,7 @@ ollama, no VRAM, no network).
 | E5–E12 | chunk sweep on top-2 configs (ticket 08) | done 2026-12-21 |
 | E0–E4 | timing: bulk throughput (3 runs/config) + latency p50/p95 at concurrency 1/4/8 (ticket 07) | done 2026-12-21 |
 | E13/E15/E16 | dimension sweep: MRL truncation 1024→768/512 + renorm (ticket 09) | done 2026-12-21 |
-| — | Pareto report + per-workload verdict (ticket 10) | planned |
+| — | Pareto report + per-workload verdict (ticket 10) | done 2026-12-21 — thread closed |
 
 ## Results
 
@@ -349,6 +349,72 @@ subset. No blended block — per-workload is the decision surface (story 7).
   - Verdict inputs for ticket 10: per-workload dimension winners — text:
     1024 (E13); code: 512 (E16) if forced onto Qwen3, else E3. Storage
     saving at 512 is 2×; at 768, 1.33×.
+
+- **Pareto report + thread verdict (ticket 10, #12)** — 2026-12-21. Report
+  rendered by the `report` subcommand into `report.md` (committed snapshot;
+  `report --runs threads/embeddings/runs` re-renders byte-identically —
+  16 results records + 5 timing summaries; dominance groups are
+  corpus-set-identity based, CLI order irrelevant).
+
+  **Per-workload winners** (decision surface = per-workload, no blended
+  score):
+  - **Text retrieval: E0 (nomic-embed-text)** — E0/E2 are a true quality
+    tie (E2 mrr +0.014, E0 nDCG +0.019) but E0 serves it at 24 vs 15
+    texts/s and 33 vs 44 ms p50; E2's instruction prefix buys nothing on
+    text at 1.6× the latency. Use nomic for text.
+  - **Code retrieval: E3 (embeddinggemma:300m)** — the only config that is
+    simultaneously the code-quality winner (mrr 0.645 / nDCG 0.730, next
+    best 0.539) and fast (23 texts/s, 35 ms p50); it Pareto-dominates
+    every other config on code quality, including Qwen3 @512 (E16, the
+    best Qwen3 code arm at 0.504/0.615). Use gemma-300m for code.
+  - **Entity matching: E3 (embeddinggemma:300m), with a caveat** — E3 has
+    E0-level MRR (0.804 vs 0.812) at the best hit rates (0.90/0.90) and
+    better separation (0.213 vs E0's worst-in-field 0.156 — the surface-
+    matching failure mode the metric exists to catch). E2/E4 separate best
+    (0.254/0.246) at much lower MRR; if a GraphRAG app weights separation
+    over rank, E2 is the alternative.
+  - **Vector dimension: native for text** (truncation costs text mrr
+    −0.050 @768, −0.086 @512); **512 if Qwen3-code is forced** (denoises
+    code, mrr 0.404 → 0.504) — but Qwen3-code loses to E3 anyway.
+  - The plugin's chunking (variable, capped ≈6k chars, metadata headers
+    included) is validated on all three workloads: smaller fixed windows
+    degrade text, header-stripping degrades code, and nothing beats it
+    anywhere — keep it as-is.
+
+  **Metadata caveats** (spec story 15): model revisions = ollama store ids
+  (nomic `0a109f422b47`, qwen3 `ac6da0dfba84`, gemma `85462619ee72`,
+  arctic `5de93a84837d`, ollama 0.40.19); dims per record (results/1);
+  instruction template = E2's client-side Qwen3 card prefix
+  (`Instruct: …\nQuery: `), documents unprefixed; corpus provenance =
+  frozen `corpora/*.jsonl` sha256s in every results record; golden set
+  operator-ratified (ticket 05, 2026-12-20) — **no agent-labelled caveat
+  applies**; 2k-ctx truncation caveat still applies to parent-chunk
+  records (open items).
+
+  **Triggers (spec: fire or dismiss with evidence)**:
+  - **Papr code specialist: DISMISSED by its own condition.** The trigger
+    fires if Qwen3's code scores fail to clearly beat baseline; they beat
+    it clearly (E1/E2 mrr 0.424/0.404 vs E0 0.280, hit@5 +0.30/+0.20,
+    nDCG +0.14/+0.12) — and on @512 dims more so (0.504). The remaining
+    code gap (Qwen3 vs E3's 0.645) is addressable within phase-1 winners:
+    the code answer is E3, already local and the fastest quality leader —
+    no specialist model needed on this evidence.
+  - **Dedicated serving engine (llama-server): DISMISSED.** Measured
+    queueing (ticket 07) is stable: throughput is engine-bound and flat
+    from c=16 to c=32 (<1% median delta, min–max within ±0.5 texts/s over
+    3 runs), latency scales linearly with queue depth (p50 ×4 at c4, ×7.5
+    at c8) with no tail collapse, and 16 model-loading runs across the
+    thread completed without a single transport failure after the ticket-06
+    sub-batching fix. Ollama's own batching is the throughput limiter, not
+    a pathology; a dedicated engine would chase absolute tok/s, which no
+    consumer need on this box demands (full-corpus re-embed ≈ 2 min).
+
+  **Thread conclusion (phase 1)**: the sweet spot is per-workload — nomic
+  (E0) for text, embeddinggemma-300m (E3) for code and entity, both at
+  native dims, on the plugin's own chunking with headers, served by ollama
+  as-is. The replaced stack (nomic everywhere) loses only the code
+  workload's worst-in-field row; the biggest measured win is code: 0.280 →
+  0.645 mrr (+0.365) at equal speed. Thread status → closed (README).
 
 ## Open items
 

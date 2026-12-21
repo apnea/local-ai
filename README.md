@@ -34,7 +34,7 @@ status / stopped-at / next in the same commit that changes a thread's log or sta
 | `threads/inkling/` | closed | which engine flags speed up Inkling-2-Mini on this box | DFlash2 drafting forced on: chat +65%, code +160% vs baseline; all other knobs neutral | — (container removed; resurrectable via compose) |
 | `threads/qwen/` | closed | best Qwen4-35B-A3B config on this box | MTP drafter on + KV int8: write +17%, prefill −1.5% vs out-of-box | — |
 | `threads/lesson-author/` | active | sweet-spot local model for the teaching repo's lesson **Author** role | quick screens done (L2 current stack 24/24 conformance; L4/L6 weak spec discipline or Polish; L5 fails the speed bar) | wire the blind judge; quick-wins on the current stack (`DRAFT_VOCAB=latin`, `STRATA_ROUTE_TAIL_SKIP`); shortlist review |
-| `threads/embeddings/` | active | sweet-spot local embedding model / chunking / vector dimension for the indexer + GraphRAG consumers | thread scaffolded; measure script `score` works end-to-end on bundled fixtures with the stub embedder (E0–E4 claimed, no live runs yet) | corpus export from the plugin store (#04), golden-set draft (#03) |
+| `threads/embeddings/` | closed | sweet-spot local embedding model / chunking / vector dimension for the indexer + GraphRAG consumers | per-workload verdict: nomic for text, embeddinggemma-300m for code (+0.365 mrr over the replaced nomic) and entity, native dims, plugin chunking kept; ollama serving dismissed as a bottleneck | — |
 
 ## Containers and storage
 
