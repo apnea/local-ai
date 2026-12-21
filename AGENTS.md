@@ -7,6 +7,12 @@ run), and that thread's `experiment-log.md` (plus `HANDOFF.md` if one exists). T
 root `README.md` is a map to consult, not required reading; other threads' material
 is off-limits unless the thread references it.
 
+## Test runs
+
+During TDD, run the scoped target (`python3 -m unittest threads.<thread>.tests.test_x.Class`);
+the full suite runs in the pre-commit hook (`scripts/check.sh`), so a manual full-suite
+rerun before committing is redundant.
+
 ## Agent skills
 
 ### Issue tracker

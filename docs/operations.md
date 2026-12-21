@@ -38,6 +38,7 @@ thread's experiment log (currently `threads/qwen/experiment-log.md`). Run compos
 with `-f deploy/<stack>.yml` from the repo root. Generic mechanics that apply to any
 stack here:
 
+- The ollama CLI is container-only: there is no host install — use `docker exec ollama ollama <cmd>` (list/ps/stop/show).
 - A container explicitly stopped stays stopped across host reboots
   (`unless-stopped` policy); VRAM discipline while running is the first serving
   gotcha below.
