@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500">
+<rect x="0" y="0" width="960" height="500" fill="#ffffff"/>
+<text x="480" y="28" font-family="Helvetica,Arial,sans-serif" font-size="18" text-anchor="middle" font-weight="bold" fill="#1a1a1a">Bake-off: nDCG@10 by workload (E0-E4)</text>
+<rect x="391.4" y="51" width="14" height="14" fill="#648fff"/>
+<text x="411.4" y="63" font-family="Helvetica,Arial,sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1a1a1a">E0</text>
+<rect x="426.8" y="51" width="14" height="14" fill="#785ef0"/>
+<text x="446.8" y="63" font-family="Helvetica,Arial,sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1a1a1a">E1</text>
+<rect x="462.3" y="51" width="14" height="14" fill="#dc267f"/>
+<text x="482.3" y="63" font-family="Helvetica,Arial,sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1a1a1a">E2</text>
+<rect x="497.7" y="51" width="14" height="14" fill="#fe6100"/>
+<text x="517.7" y="63" font-family="Helvetica,Arial,sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1a1a1a">E3</text>
+<rect x="533.2" y="51" width="14" height="14" fill="#ffb000"/>
+<text x="553.2" y="63" font-family="Helvetica,Arial,sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1a1a1a">E4</text>
+<line x1="90" y1="394.0" x2="930" y2="394.0" stroke="#dcdcdc" stroke-width="1"/>
+<text x="82" y="398.0" font-family="Helvetica,Arial,sans-serif" font-size="11" text-anchor="end" font-weight="normal" fill="#555555">0.0</text>
+<line x1="90" y1="330.4" x2="930" y2="330.4" stroke="#dcdcdc" stroke-width="1"/>
+<text x="82" y="334.4" font-family="Helvetica,Arial,sans-serif" font-size="11" text-anchor="end" font-weight="normal" fill="#555555">0.2</text>
+<line x1="90" y1="266.8" x2="930" y2="266.8" stroke="#dcdcdc" stroke-width="1"/>
+<text x="82" y="270.8" font-family="Helvetica,Arial,sans-serif" font-size="11" text-anchor="end" font-weight="normal" fill="#555555">0.4</text>
+<line x1="90" y1="203.2" x2="930" y2="203.2" stroke="#dcdcdc" stroke-width="1"/>
+<text x="82" y="207.2" font-family="Helvetica,Arial,sans-serif" font-size="11" text-anchor="end" font-weight="normal" fill="#555555">0.6</text>
+<line x1="90" y1="139.6" x2="930" y2="139.6" stroke="#dcdcdc" stroke-width="1"/>
+<text x="82" y="143.6" font-family="Helvetica,Arial,sans-serif" font-size="11" text-anchor="end" font-weight="normal" fill="#555555">0.8</text>
+<line x1="90" y1="76.0" x2="930" y2="76.0" stroke="#dcdcdc" stroke-width="1"/>
+<text x="82" y="80.0" font-family="Helvetica,Arial,sans-serif" font-size="11" text-anchor="end" font-weight="normal" fill="#555555">1.0</text>
+<line x1="90" y1="76" x2="90" y2="394" stroke="#666666" stroke-width="1"/>
+<line x1="90" y1="394" x2="930" y2="394" stroke="#666666" stroke-width="1"/>
+<text x="44" y="235.0" font-family="Helvetica,Arial,sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#555555">nDCG@10</text>
+<text x="510.0" y="436" font-family="Helvetica,Arial,sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#555555">workload</text>
+<rect x="114.0" y="134.5" width="41.6" height="259.5" fill="#648fff"/>
+<text x="134.8" y="129.5" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.816</text>
+<rect x="161.6" y="151.0" width="41.6" height="243.0" fill="#785ef0"/>
+<text x="182.4" y="146.0" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.764</text>
+<rect x="209.2" y="140.5" width="41.6" height="253.5" fill="#dc267f"/>
+<text x="230.0" y="135.5" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.797</text>
+<rect x="256.8" y="183.2" width="41.6" height="210.8" fill="#fe6100"/>
+<text x="277.6" y="178.2" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.663</text>
+<rect x="304.4" y="237.1" width="41.6" height="156.9" fill="#ffb000"/>
+<text x="325.2" y="232.1" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.493</text>
+<text x="230.0" y="414" font-family="Helvetica,Arial,sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1a1a1a">text (n=10)</text>
+<rect x="394.0" y="278.3" width="41.6" height="115.7" fill="#648fff"/>
+<text x="414.8" y="273.3" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.364</text>
+<rect x="441.6" y="233.8" width="41.6" height="160.2" fill="#785ef0"/>
+<text x="462.4" y="228.8" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.504</text>
+<rect x="489.2" y="239.8" width="41.6" height="154.2" fill="#dc267f"/>
+<text x="510.0" y="234.8" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.485</text>
+<rect x="536.8" y="161.7" width="41.6" height="232.3" fill="#fe6100"/>
+<text x="557.6" y="156.7" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.730</text>
+<rect x="584.4" y="189.0" width="41.6" height="205.0" fill="#ffb000"/>
+<text x="605.2" y="184.0" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.645</text>
+<text x="510.0" y="414" font-family="Helvetica,Arial,sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1a1a1a">code (n=10)</text>
+<rect x="674.0" y="139.6" width="41.6" height="254.4" fill="#648fff"/>
+<text x="694.8" y="134.6" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.800</text>
+<rect x="721.6" y="224.7" width="41.6" height="169.3" fill="#785ef0"/>
+<text x="742.4" y="219.7" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.532</text>
+<rect x="769.2" y="175.9" width="41.6" height="218.1" fill="#dc267f"/>
+<text x="790.0" y="170.9" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.686</text>
+<rect x="816.8" y="131.3" width="41.6" height="262.7" fill="#fe6100"/>
+<text x="837.6" y="126.3" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.826</text>
+<rect x="864.4" y="151.6" width="41.6" height="242.4" fill="#ffb000"/>
+<text x="885.2" y="146.6" font-family="Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1a1a1a">0.762</text>
+<text x="790.0" y="414" font-family="Helvetica,Arial,sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1a1a1a">entity (n=10)</text>
+<text x="30" y="460" font-family="Helvetica,Arial,sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#555555">E0 nomic-embed-text | E1 qwen3-embedding:0.6b | E2 = E1 + client-side query instruction | E3 embeddinggemma:300m | E4 snowflake-arctic-embed2:568m</text>
+<text x="30" y="478" font-family="Helvetica,Arial,sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#555555">corpus: code.jsonl + text.jsonl (parent) | golden-v1</text>
+</svg>

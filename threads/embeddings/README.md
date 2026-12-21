@@ -20,4 +20,10 @@ plain-language summary: `SUMMARY.md`; Pareto tables: `report.md`.
 - `tests/` — tests for the CLI seams and the embedder seam (the ollama client
   is exercised in-process with an injected transport):
   `python3 -m unittest discover -s threads/embeddings/tests`
+- `report.md` — committed Pareto snapshot (regenerate byte-identically with
+  the `report` subcommand).
+- `charts/` — SVG charts + their stdlib-only generators
+  (`make_quality_charts.py`, `make_timing_charts.py`; reruns are
+  byte-identical). Bake-off bars, sweep panels, timing curves, and the
+  quality-vs-speed Pareto scatters behind the verdict.
 - `runs/` — raw run dumps, one directory per run (`<UTC>-<label>/` + `SETUP.md`).

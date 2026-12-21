@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560">
+<text x="40.0" y="28.0" font-family="Helvetica, Arial, sans-serif" font-size="18" text-anchor="start" fill="#1a1a1a" font-weight="bold" font-style="normal">Bulk embedding throughput is flat from c16 to c32</text>
+<text x="40.0" y="50.0" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="start" fill="#444444" font-weight="normal" font-style="normal">Median texts/s per config (thick ticks) with all three runs as dots; the near-horizontal lines are the finding: doubling concurrency 16→32 moves throughput by at most 0.2%.</text>
+<text x="112.0" y="474.0" font-family="Helvetica, Arial, sans-serif" font-size="10" text-anchor="end" fill="#444444" font-weight="normal" font-style="normal">0</text>
+<line x1="120.0" y1="402.0" x2="905.0" y2="402.0" stroke="#dcdcdc" stroke-width="1"/>
+<text x="112.0" y="406.0" font-family="Helvetica, Arial, sans-serif" font-size="10" text-anchor="end" fill="#444444" font-weight="normal" font-style="normal">5</text>
+<line x1="120.0" y1="334.0" x2="905.0" y2="334.0" stroke="#dcdcdc" stroke-width="1"/>
+<text x="112.0" y="338.0" font-family="Helvetica, Arial, sans-serif" font-size="10" text-anchor="end" fill="#444444" font-weight="normal" font-style="normal">10</text>
+<line x1="120.0" y1="266.0" x2="905.0" y2="266.0" stroke="#dcdcdc" stroke-width="1"/>
+<text x="112.0" y="270.0" font-family="Helvetica, Arial, sans-serif" font-size="10" text-anchor="end" fill="#444444" font-weight="normal" font-style="normal">15</text>
+<line x1="120.0" y1="198.0" x2="905.0" y2="198.0" stroke="#dcdcdc" stroke-width="1"/>
+<text x="112.0" y="202.0" font-family="Helvetica, Arial, sans-serif" font-size="10" text-anchor="end" fill="#444444" font-weight="normal" font-style="normal">20</text>
+<line x1="120.0" y1="130.0" x2="905.0" y2="130.0" stroke="#dcdcdc" stroke-width="1"/>
+<text x="112.0" y="134.0" font-family="Helvetica, Arial, sans-serif" font-size="10" text-anchor="end" fill="#444444" font-weight="normal" font-style="normal">25</text>
+<line x1="120.0" y1="470.0" x2="905.0" y2="470.0" stroke="#555555" stroke-width="1.2"/>
+<text x="16.0" y="300.0" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#444444" transform="rotate(-90 16.0 300.0)">texts per second</text>
+<text x="250.0" y="112.0" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" fill="#1a1a1a" font-weight="bold" font-style="normal">c16</text>
+<text x="700.0" y="112.0" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" fill="#1a1a1a" font-weight="bold" font-style="normal">c32</text>
+<line x1="250.0" y1="147.7" x2="700.0" y2="148.1" stroke="#1f77b4" stroke-width="2"/>
+<circle cx="241.0" cy="150.9" r="3.4" fill="#1f77b4" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="250.0" cy="147.7" r="3.4" fill="#1f77b4" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="259.0" cy="147.0" r="3.4" fill="#1f77b4" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="691.0" cy="148.2" r="3.4" fill="#1f77b4" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="700.0" cy="148.1" r="3.4" fill="#1f77b4" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="709.0" cy="147.7" r="3.4" fill="#1f77b4" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<line x1="234.0" y1="147.7" x2="266.0" y2="147.7" stroke="#1f77b4" stroke-width="3.4"/>
+<line x1="684.0" y1="148.1" x2="716.0" y2="148.1" stroke="#1f77b4" stroke-width="3.4"/>
+<text x="236.0" y="144.7" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="end"><tspan x="236.0" dy="0.0" fill="#1a1a1a" font-weight="bold">E0</tspan><tspan x="236.0" dy="12.5" fill="#444444" font-weight="normal">23.7 t/s</tspan></text>
+<text x="714.0" y="145.1" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="start"><tspan x="714.0" dy="0.0" fill="#1a1a1a" font-weight="bold">E0 nomic-embed-text</tspan><tspan x="714.0" dy="12.5" fill="#444444" font-weight="normal">23.7 t/s (-0.1%)</tspan></text>
+<line x1="250.0" y1="269.0" x2="700.0" y2="269.0" stroke="#d62728" stroke-width="2"/>
+<circle cx="241.0" cy="269.1" r="3.4" fill="#d62728" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="250.0" cy="269.0" r="3.4" fill="#d62728" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="259.0" cy="268.7" r="3.4" fill="#d62728" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="691.0" cy="269.1" r="3.4" fill="#d62728" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="700.0" cy="269.0" r="3.4" fill="#d62728" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="709.0" cy="268.9" r="3.4" fill="#d62728" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<line x1="234.0" y1="269.0" x2="266.0" y2="269.0" stroke="#d62728" stroke-width="3.4"/>
+<line x1="684.0" y1="269.0" x2="716.0" y2="269.0" stroke="#d62728" stroke-width="3.4"/>
+<text x="236.0" y="266.0" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="end"><tspan x="236.0" dy="0.0" fill="#1a1a1a" font-weight="bold">E1</tspan><tspan x="236.0" dy="12.5" fill="#444444" font-weight="normal">14.8 t/s</tspan></text>
+<text x="714.0" y="266.0" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="start"><tspan x="714.0" dy="0.0" fill="#1a1a1a" font-weight="bold">E1 qwen3-0.6b</tspan><tspan x="714.0" dy="12.5" fill="#444444" font-weight="normal">14.8 t/s (+0.0%)</tspan></text>
+<line x1="250.0" y1="269.5" x2="700.0" y2="269.5" stroke="#e07b00" stroke-width="2"/>
+<circle cx="241.0" cy="269.7" r="3.4" fill="#e07b00" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="250.0" cy="269.5" r="3.4" fill="#e07b00" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="259.0" cy="269.5" r="3.4" fill="#e07b00" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="691.0" cy="269.7" r="3.4" fill="#e07b00" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="700.0" cy="269.5" r="3.4" fill="#e07b00" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="709.0" cy="269.4" r="3.4" fill="#e07b00" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<line x1="234.0" y1="269.5" x2="266.0" y2="269.5" stroke="#e07b00" stroke-width="3.4"/>
+<line x1="684.0" y1="269.5" x2="716.0" y2="269.5" stroke="#e07b00" stroke-width="3.4"/>
+<text x="236.0" y="234.5" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="end"><tspan x="236.0" dy="0.0" fill="#1a1a1a" font-weight="bold">E2</tspan><tspan x="236.0" dy="12.5" fill="#444444" font-weight="normal">14.7 t/s</tspan></text>
+<text x="714.0" y="234.5" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="start"><tspan x="714.0" dy="0.0" fill="#1a1a1a" font-weight="bold">E2 qwen3-0.6b+instr</tspan><tspan x="714.0" dy="12.5" fill="#444444" font-weight="normal">14.7 t/s (+0.0%)</tspan></text>
+<line x1="250.0" y1="153.5" x2="700.0" y2="153.5" stroke="#2a9d5c" stroke-width="2"/>
+<circle cx="241.0" cy="153.7" r="3.4" fill="#2a9d5c" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="250.0" cy="153.5" r="3.4" fill="#2a9d5c" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="259.0" cy="153.4" r="3.4" fill="#2a9d5c" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="691.0" cy="153.7" r="3.4" fill="#2a9d5c" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="700.0" cy="153.5" r="3.4" fill="#2a9d5c" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="709.0" cy="153.1" r="3.4" fill="#2a9d5c" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<line x1="234.0" y1="153.5" x2="266.0" y2="153.5" stroke="#2a9d5c" stroke-width="3.4"/>
+<line x1="684.0" y1="153.5" x2="716.0" y2="153.5" stroke="#2a9d5c" stroke-width="3.4"/>
+<text x="236.0" y="182.5" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="end"><tspan x="236.0" dy="0.0" fill="#1a1a1a" font-weight="bold">E3</tspan><tspan x="236.0" dy="12.5" fill="#444444" font-weight="normal">23.3 t/s</tspan></text>
+<text x="714.0" y="182.5" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="start"><tspan x="714.0" dy="0.0" fill="#1a1a1a" font-weight="bold">E3 gemma-300m</tspan><tspan x="714.0" dy="12.5" fill="#444444" font-weight="normal">23.3 t/s (+0.0%)</tspan></text>
+<line x1="250.0" y1="328.3" x2="700.0" y2="328.4" stroke="#7b4fb5" stroke-width="2"/>
+<circle cx="241.0" cy="328.4" r="3.4" fill="#7b4fb5" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="250.0" cy="328.3" r="3.4" fill="#7b4fb5" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="259.0" cy="328.3" r="3.4" fill="#7b4fb5" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="691.0" cy="328.4" r="3.4" fill="#7b4fb5" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="700.0" cy="328.4" r="3.4" fill="#7b4fb5" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<circle cx="709.0" cy="328.4" r="3.4" fill="#7b4fb5" stroke="#ffffff" stroke-width="1" opacity="0.85"/>
+<line x1="234.0" y1="328.3" x2="266.0" y2="328.3" stroke="#7b4fb5" stroke-width="3.4"/>
+<line x1="684.0" y1="328.4" x2="716.0" y2="328.4" stroke="#7b4fb5" stroke-width="3.4"/>
+<text x="236.0" y="325.3" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="end"><tspan x="236.0" dy="0.0" fill="#1a1a1a" font-weight="bold">E4</tspan><tspan x="236.0" dy="12.5" fill="#444444" font-weight="normal">10.4 t/s</tspan></text>
+<text x="714.0" y="325.4" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="start"><tspan x="714.0" dy="0.0" fill="#1a1a1a" font-weight="bold">E4 arctic-568m</tspan><tspan x="714.0" dy="12.5" fill="#444444" font-weight="normal">10.4 t/s (-0.1%)</tspan></text>
+<text x="40.0" y="546.0" font-family="Helvetica, Arial, sans-serif" font-size="10.5" text-anchor="start" fill="#777777" font-weight="normal" font-style="normal">Source: threads/embeddings/runs/*-E{0-4}-time/timing.json — bulk corpus runs, 3 repeats per level; corpus threads/embeddings/corpora/text.jsonl (920 units).</text>
+</svg>
