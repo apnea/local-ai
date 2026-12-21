@@ -33,7 +33,7 @@ ollama, no VRAM, no network).
 | E11 | claimed 2026-12-21 | E3 (gemma) × `code-noheader` (headers-included comparison = E3's bake-off record) |
 | E12 | claimed 2026-12-21 | E4 (arctic) × `code-noheader` (headers-included comparison = E4's bake-off record) |
 | E13 | claimed 2026-12-21 | E2 (qwen3+instr) × `code.jsonl` parent @1024 native (ticket 09's code base record) |
-| E14+ | unclaimed | ticket 09 dimension arms (E2 @768/@512; corpus per ticket 08's winner — claimed at the ticket 09 boundary). Timing reuses E0–E4 (label = config, not run) |
+| E14+ | unclaimed | spare (kept free). Ticket 09 dimension arms claimed 2026-12-21: E15 = E2 × parent `text.jsonl`+`code.jsonl` @768 (from-dump re-score of E13), E16 = same @512. Timing reuses E0–E4 (label = config, not run) |
 
 ## Iteration matrix
 
@@ -215,7 +215,16 @@ subset. No blended block — per-workload is the decision surface (story 7).
   given 2026-12-21 for every model-loading run in tickets 08/07/09 (ollama
   embed + scoring, timing, truncation re-scoring), in advance, for AFK
   execution. Ticket 08's code "headers included" side needs no new runs —
-  it is E3/E4's bake-off records on `code.jsonl`.
+  it is E3/E4's bake-off records on `code.jsonl`. Ticket 09 winning-config
+  note (2026-12-21, decided before the pass): the sweep showed E2's text
+  arms at 512w/1024w score within ±0.004 nDCG of the parent row — the
+  winning config for the dimension question is the plugin's own parent
+  chunking (what the real consumer embeds). Ticket 08's dumps cover only
+  the variant arms (no parent-text vectors — the bake-off predates dumps),
+  so ticket 09 makes ONE native E2 pass over the parent corpora (E13,
+  dumped) and re-scores every dimension arm from that dump. "No
+  re-embedding" holds where it matters: no per-dimension embedding —
+  768/512 are client-side truncations of E13's vectors.
 
 - **Chunk-sweep results (ticket 08, #10)** — scored 2026-12-20→21; runs in
   `runs/20261220T233641Z-E5..E12/` (one deterministic run per config; GO =
