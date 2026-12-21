@@ -471,9 +471,11 @@ class CorpusFormats(unittest.TestCase):
             text = Path(tmp) / "text.json"
             by_wl = {"code": [], "other": []}
             for item in self.fixture_items():
-                by_wl["code" if item["workload"] == "code" else "other"].append(item)
+                key = "code" if item["workload"] == "code" else "other"
+                by_wl[key].append(item)
             for path, wl in ((code, "code"), (text, "other")):
-                path.write_text(json.dumps({"schema": "corpus/1", "workload": wl, "items": by_wl[wl]}))
+                path.write_text(json.dumps(
+                    {"schema": "corpus/1", "workload": wl, "items": by_wl[wl]}))
             proc = run_cli("score", "--corpus", str(code), "--corpus", str(text))
             self.assertEqual(proc.returncode, 0, proc.stderr)
             record = json.loads(proc.stdout)

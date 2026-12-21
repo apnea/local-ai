@@ -91,7 +91,8 @@ def run_checks(design_path, datecode):
     for t in TITLES:
         check(f"timetable title verbatim: {t[:30]}…", re.search(re.escape(t), text) is not None)
     tt = section(text, "timetable") or ""
-    mins = [int(m) for m in re.findall(r"\|\s*\d\s*\|\s*\d{2}:\d{2}\s*[–-]\s*\d{2}:\d{2}\s*\|\s*(\d+)\s*\|", tt)]
+    row_re = r"\|\s*\d\s*\|\s*\d{2}:\d{2}\s*[–-]\s*\d{2}:\d{2}\s*\|\s*(\d+)\s*\|"
+    mins = [int(m) for m in re.findall(row_re, tt)]
     check("timetable: 6 phases", len(mins) == 6, f"found {len(mins)} phase rows")
     check("timetable: minutes sum to 60", sum(mins) == 60, f"sum={sum(mins)} of {mins}")
 

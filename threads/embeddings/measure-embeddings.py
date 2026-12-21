@@ -571,14 +571,20 @@ def load_corpus(path):
         try:
             docs = [json.loads(line) for line in raw.splitlines() if line.strip()]
         except json.JSONDecodeError as error:
-            raise SystemExit(f"{path}: not parseable as corpus/1 JSON or corpus-jsonl/1 JSONL: {error}")
+            raise SystemExit(
+                f"{path}: not parseable as corpus/1 JSON or corpus-jsonl/1 JSONL: {error}"
+            )
         if (
             not docs
             or not isinstance(docs[0], dict)
             or docs[0].get("schema") != "corpus-jsonl/1"
             or docs[0].get("record") != "provenance"
         ):
-            got = docs[0].get("schema") if isinstance(docs[:1][0], dict) else "non-object first line"
+            got = (
+                docs[0].get("schema")
+                if isinstance(docs[:1][0], dict)
+                else "non-object first line"
+            )
             raise SystemExit(
                 f"{path}: expected corpus/1 JSON or corpus-jsonl/1 JSONL "
                 f"starting with a provenance line, got {got!r}"
@@ -1297,7 +1303,8 @@ def cmd_corpus(args):
         "embedding": {
             "provider": meta.get("index.embeddingProvider"),
             "model": meta.get("index.embeddingModel"),
-            "dimensions": int(meta["index.embeddingDimensions"]) if "index.embeddingDimensions" in meta else None,
+            "dimensions": int(meta["index.embeddingDimensions"])
+            if "index.embeddingDimensions" in meta else None,
             "models_seen": summary.models_seen,
         },
         "index_created_at": meta.get("index.createdAt"),
@@ -1929,7 +1936,9 @@ def make_parser():
              "repeat to score a golden set spanning several corpora "
              "(default: the fixture corpus)",
     )
-    p_score.add_argument("--golden", type=Path, default=THREAD_DIR / "fixtures" / "golden-fixture.json")
+    p_score.add_argument(
+        "--golden", type=Path,
+        default=THREAD_DIR / "fixtures" / "golden-fixture.json")
     p_score.add_argument("--embedder", choices=["stub", "ollama"], default="stub")
     p_score.add_argument(
         "--candidate", choices=sorted(OLLAMA_CANDIDATES), default=None,
@@ -1956,7 +1965,8 @@ def make_parser():
              " (corpus/golden sha256s) is checked against the files being"
              " scored",
     )
-    p_score.add_argument("--out", type=Path, default=None, help="also write the results record here")
+    p_score.add_argument(
+        "--out", type=Path, default=None, help="also write the results record here")
     p_score.set_defaults(func=cmd_score)
 
     p_corpus = sub.add_parser(
@@ -1969,7 +1979,9 @@ def make_parser():
             " distinct content hash with the embedded text verbatim."
         ),
     )
-    p_corpus.add_argument("--db", type=Path, required=True, help="plugin store codebase.db to harvest")
+    p_corpus.add_argument(
+        "--db", type=Path, required=True,
+        help="plugin store codebase.db to harvest")
     p_corpus.add_argument("--out", type=Path, required=True, help="frozen JSONL output path")
     p_corpus.add_argument(
         "--workload", choices=CORPUS_WORKLOADS, required=True,

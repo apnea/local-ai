@@ -279,7 +279,9 @@ def chart_bulk(timing):
     top, bottom, x0, x1 = 130, 470, 120, 905
     cx16, cx32 = 250, 700
     ymax, step = 25.0, 5.0
-    yfun = lambda v: bottom - (v / ymax) * (bottom - top)
+    def yfun(v):
+        return bottom - (v / ymax) * (bottom - top)
+
     series = bulk_series(timing)
     corpus = timing["E0"]["corpus"]
 
@@ -339,7 +341,9 @@ def chart_tokens(timing):
     series = bulk_series(timing)
     order = sorted(LABELS, key=lambda l: (-series[l]["tok_med"], l))
     ymax, step = 12000.0, 2000.0
-    yfun = lambda v: bottom - (v / ymax) * (bottom - top)
+
+    def yfun(v):
+        return bottom - (v / ymax) * (bottom - top)
 
     p = header(
         "Median bulk token throughput by config",
@@ -397,7 +401,8 @@ def chart_latency(timing):
         px1 = px0 + pw
         vmax = max(v[1] for v in lat[lab].values())
         _, ticks, yfun = yscale(vmax, top, bottom, nticks=4)
-        xfun = lambda c: px0 + 16 + (c - 1) / 7.0 * (pw - 32)
+        def xfun(c):
+            return px0 + 16 + (c - 1) / 7.0 * (pw - 32)
 
         p.append(T((px0 + px1) / 2, top - 12, f"{lab} \u00b7 {META[lab]['short']}",
                    size=11.5, anchor="middle", weight="bold"))
@@ -476,10 +481,12 @@ def pareto_chart(timing, quality, mode):
 
         if mode == "throughput":
             xmax, xticks = 25.0, [0, 5, 10, 15, 20, 25]
-            xfun = lambda v: px0 + (v / xmax) * pw
+            def xfun(v):
+                return px0 + (v / xmax) * pw
         else:
             xmax, xticks = 80.0, [0, 20, 40, 60, 80]
-            xfun = lambda v: px0 + (1 - v / xmax) * pw  # reversed: low p50 at right
+            def xfun(v):
+                return px0 + (1 - v / xmax) * pw  # reversed: low p50 at right
 
         yvmax = max(m for _, _, m in pts)
         _, yticks, yfun = yscale(yvmax, top, bottom, nticks=4)

@@ -64,6 +64,10 @@ else
   exit 1
 fi
 
+# Lint: ruff (E/F/W, max 100 cols, config in ruff.toml). Dev dependency at
+# ~/.local/bin/ruff; a missing binary fails here loudly so it gets installed.
+ruff check .
+
 # Thread test suites: run a thread's suite when any of its files are staged
 # (external CLI tests, ~30s per thread; skipped for docs-only commits).
 for suite_dir in threads/*/tests; do

@@ -111,7 +111,8 @@ class CorpusExport(unittest.TestCase):
                 "file_path": "docs/setup.md", "node_type": "block",
                 "name": "", "language": "markdown",
                 "start_line": 1, "end_line": 6,
-                "text": "markdown block\nin docs/setup.md\nPurpose: setup\n\n# Setup\n- date: 2026-12-08",
+                "text": "markdown block\nin docs/setup.md\nPurpose: setup\n\n# Setup"
+                        "\n- date: 2026-12-08",
             },
             "h-null-0000000000000": {
                 "file_path": "scripts/x.py", "node_type": None,

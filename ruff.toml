@@ -1,0 +1,17 @@
+# Lint gate for the repo's Python (wired into scripts/check.sh as a pre-commit
+# step). Stdlib-only is a runtime rule, not a lint rule; ruff itself is a dev
+# dependency (~/.local/bin/ruff).
+[lint]
+# High-signal classic set: pycodestyle errors + warnings, pyflakes.
+select = ["E", "F", "W"]
+# `l` is the established loop-variable name for line iteration across the
+# thread tests and chart generators; renaming it everywhere buys nothing.
+ignore = ["E741"]
+
+[lint.per-file-ignores]
+# Chart generators build SVG geometry inline; breaking those lines hurts
+# readability without catching anything.
+"threads/embeddings/charts/*.py" = ["E501"]
+
+[lint.pycodestyle]
+max-line-length = 100
