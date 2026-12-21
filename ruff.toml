@@ -12,6 +12,9 @@ ignore = ["E741"]
 # Chart generators build SVG geometry inline; breaking those lines hurts
 # readability without catching anything.
 "threads/embeddings/charts/*.py" = ["E501"]
+# The drivers' SETUP generator interpolates long prose templates verbatim;
+# same rationale as the chart generators.
+"threads/embeddings/drivers/*.py" = ["E501"]
 
 [lint.pycodestyle]
 max-line-length = 100
