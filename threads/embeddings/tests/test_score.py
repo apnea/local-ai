@@ -45,6 +45,9 @@ class ScoreRecord(unittest.TestCase):
         # Provenance is content-addressed, not just path-addressed.
         self.assertEqual(record["corpus"]["sha256s"], [sha256(CORPUS)])
         self.assertEqual(record["golden"]["sha256"], sha256(GOLDEN))
+        # Every record self-identifies the script version that produced it.
+        self.assertEqual(record["script"]["path"], "threads/embeddings/measure-embeddings.py")
+        self.assertEqual(record["script"]["sha256"], sha256(SCRIPT))
         self.assertFalse(record["golden"]["ratified"])
         metrics = record["metrics"]
         for block in ("per_workload", "held_out"):

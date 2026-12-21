@@ -60,6 +60,7 @@ from urllib.request import Request, urlopen
 
 THREAD_DIR = Path(__file__).resolve().parent
 REPO_ROOT = THREAD_DIR.parents[1]
+SCRIPT_PATH = Path(__file__).resolve()
 WORKLOADS = ("text", "code", "entity")
 # Workloads the corpus subcommand can harvest. Entities have no separate
 # corpus: entity golden items reference units of the text corpus.
@@ -960,6 +961,7 @@ def cmd_score(args):
 
     record = {
         "schema": "results/1",
+        "script": script_provenance(),
         "embedder": {"name": embedder.name, "params": embedder.params, "dims": embedder.dims},
         "corpus": {
             "paths": [display_path(p) for p in corpus_paths],
@@ -989,6 +991,7 @@ def cmd_score(args):
         write_corpus_jsonl(args.dump, {
             "schema": "vectors/1",
             "record": "provenance",
+            "script": script_provenance(),
             "embedder": {
                 "name": embedder.name, "params": embedder.params, "dims": embedder.dims
             },
@@ -1454,6 +1457,7 @@ def run_bulk(embedder, texts, concurrency, request_texts, sampler_args, run_inde
     return {
         "schema": "timing/1",
         "record": "bulk",
+        "script": script_provenance(),
         "config": {
             "concurrency": concurrency,
             "request_texts": request_texts,
@@ -1488,6 +1492,7 @@ def run_latency(embedder, texts, concurrency, samples, sampler_args):
     return {
         "schema": "timing/1",
         "record": "latency",
+        "script": script_provenance(),
         "config": {
             "concurrency": concurrency,
             "samples": samples,
@@ -1602,6 +1607,7 @@ def cmd_time(args):
     summary = {
         "schema": "timing/1",
         "record": "timing-summary",
+        "script": script_provenance(),
         "embedder": embedder_block,
         "corpus": corpus_meta,
         "config": {
@@ -1871,6 +1877,14 @@ def cmd_report(args):
 
 def file_sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def script_provenance():
+    """The measure script's own identity, stamped into every emitted record
+    (results/1, vectors/1, timing/1): a batch that outlives its commits — or
+    a re-score against a differently-versioned script — is detectable from
+    the artifacts instead of inferred from memory."""
+    return {"path": display_path(SCRIPT_PATH), "sha256": file_sha256(SCRIPT_PATH)}
 
 
 def display_path(path):

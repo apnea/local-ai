@@ -68,6 +68,7 @@ class TimeRecords(unittest.TestCase):
         self.assertEqual(summary["schema"], "timing/1")
         self.assertEqual(summary["record"], "timing-summary")
         self.assertEqual(summary["embedder"]["name"], "stub")
+        self.assertEqual(summary["script"]["sha256"], subprocess_sha256(SCRIPT))
         self.assertTrue(summary["config"]["warmup_discarded"])
 
     def test_bulk_record_fields(self):
