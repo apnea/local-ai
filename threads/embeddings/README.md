@@ -2,7 +2,8 @@
 
 Sweet-spot local embedding model / chunking / vector dimension for the codebase
 indexer and GraphRAG-style consumers on this box. Canonical record and entry
-point: `experiment-log.md`. Spec: GitHub issue #2.
+point: `experiment-log.md`. Spec: GitHub issue #2. Closed 2026-12-21 —
+plain-language summary: `SUMMARY.md`; Pareto tables: `report.md`.
 
 - `measure-embeddings.py` — the measure script (`corpus` / `score` / `time` /
   `report` subcommands). Runs that load models are gated: GO-gate tickets only.
