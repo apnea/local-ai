@@ -416,6 +416,33 @@ subset. No blended block — per-workload is the decision surface (story 7).
   workload's worst-in-field row; the biggest measured win is code: 0.280 →
   0.645 mrr (+0.365) at equal speed. Thread status → closed (README).
 
+- **Wall-clock descriptive statistics (post-thread analysis, 2026-12-21)** —
+  warm bulk encode (ticket 07 records: 920 docs, 32 texts/request, 3 runs ×
+  c16/c32 per model) and full scoring runs (model load + corpus + query
+  batch; bake-off walls from E0–E4 SETUP.md, sweep/native walls from the
+  driver logs, one run per config):
+
+  | model | bulk wall s, med (n=6) | mean ± std | range | scoring run wall s (n per model) |
+  |---|---|---|---|---|
+  | E0 nomic | 38.8 | 38.9 ± 0.17 | 38.7–39.2 | 114.5 med (106–116, n=4) |
+  | E1 qwen3 | 62.2 | 62.2 ± 0.04 | 62.2–62.3 | 172 (n=1) |
+  | E2 qwen3+instr | 62.4 | 62.4 ± 0.04 | 62.4–62.5 | 178 med (175–187, n=4) |
+  | E3 gemma | 39.5 | 39.5 ± 0.02 | 39.5–39.6 | 119.5 med (119–120, n=2) |
+  | E4 arctic | 88.3 | 88.4 ± 0.03 | 88.3–88.4 | 259.5 med (257–262, n=2) |
+
+  - Run-to-run variance is tiny in both regimes (bulk std ≤ 0.26 s; scoring
+    spread ≤ 12 s across 4 runs) — the serving rate is highly repeatable.
+  - c16 vs c32 medians identical to a tenth of a second (engine-bound
+    throughput, ticket 07 finding).
+  - Load overhead is model-specific: scoring minus bulk walls ≈ 170 s
+    (arctic 1.2 GB), ≈ 113 s (qwen3), ≈ 75 s (nomic/gemma).
+  - Dims do not move wall time, by construction: MRL truncation is a
+    client-side slice + renormalize after the GPU encodes at native 1024.
+    E15/E16's ~2 s walls vs E13's ~165 s reflect the from-dump mechanism
+    (no embedding at all), not the dimension; re-encoding per dimension
+    would cost E13's wall each time. Dims change scores only (text mrr
+    0.801→0.751→0.715, code 0.404→0.452→0.504 — dimension-sweep entry).
+
 ## Open items
 
 - 2k-ctx truncation caveat — sweep arms bound units at ≤1024 words
