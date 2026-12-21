@@ -42,7 +42,7 @@ ollama, no VRAM, no network).
 | E0–E4 | model bake-off, per-workload scores (ticket 06) | done 2026-12-20 |
 | E5–E12 | chunk sweep on top-2 configs (ticket 08) | done 2026-12-21 |
 | E0–E4 | timing: bulk throughput (3 runs/config) + latency p50/p95 at concurrency 1/4/8 (ticket 07) | done 2026-12-21 |
-| E-winner | dimension sweep: MRL truncation 1024→768/512 + renorm (ticket 09) | planned — GO gate |
+| E13/E15/E16 | dimension sweep: MRL truncation 1024→768/512 + renorm (ticket 09) | done 2026-12-21 |
 | — | Pareto report + per-workload verdict (ticket 10) | planned |
 
 ## Results
@@ -315,15 +315,49 @@ subset. No blended block — per-workload is the decision surface (story 7).
   - Serving-engine trigger evidence (ticket 10): no queueing pathology —
     flat throughput, linear latency; ollama's own batching is the limiter.
 
+- **Dimension-sweep results (ticket 09, #11)** — run 2026-12-21 00:32 UTC;
+  base record `runs/20261221T003257Z-E13/` (one native E2 pass over the
+  parent corpora, dumped, 100% GPU), re-scores `runs/20261221T003538Z-E15/`
+  (@768) and `runs/20261221T003540Z-E16/` (@512) from that dump — no
+  per-dimension embedding (operator decisions 2/3: Qwen3-only, dumps
+  re-scored). Labels per registry (E13/E15/E16).
+
+  | dims | text hit@3/5 | text mrr | text nDCG@10 | code mrr | code nDCG@10 | entity mrr | entity sep | held-out mrr |
+  |---|---|---|---|---|---|---|---|---|
+  | 1024 native (E13) | 0.90 / 0.90 | 0.801 | 0.797 | 0.404 | 0.485 | 0.617 | 0.254 | 0.387 |
+  | 768 (E15) | 0.90 / 0.90 | 0.751 | 0.769 | 0.452 | 0.521 | 0.567 | 0.248 | 0.470 |
+  | 512 (E16) | 0.80 / 0.80 | 0.715 | 0.739 | 0.504 | 0.615 | 0.619 | 0.248 | 0.480 |
+
+  Sanity checks (AC, documented): (a) E13's metrics are byte-identical to
+  the bake-off E2 parent row — same config five days apart, and proof the
+  from-dump path is exact; (b) geometric agreement of truncated vs native:
+  mean cosine 0.876 @768 (min 0.832), 0.717 @512 (min 0.652) over all
+  1,835 corpus vectors — truncation genuinely moves the geometry, so the
+  score deltas are the truncation itself, not noise.
+
+  Observations:
+  - **Truncation is not free for text**: mrr −0.050 @768, −0.086 @512;
+    nDCG −0.028 / −0.058. The strict "truncated ≈ native" expectation does
+    not hold for Qwen3 on this box — native 1024 stays the text choice.
+  - **Truncation helps code**: mrr +0.048 @768, +0.100 @512; nDCG +0.036 /
+    +0.130 — trimming dimensions denoises code matching. @512 (0.504 mrr)
+    still trails E3's 0.645, so the code winner is unchanged, but a
+    Qwen3-code deployment would prefer 512.
+  - Entity is truncation-stable (mrr 0.617 → 0.619 @512, separation
+    0.254 → 0.248); held-out improves with truncation (0.387 → 0.480) —
+    the untuned subset likes the smaller vectors even as text mrr drops.
+  - Verdict inputs for ticket 10: per-workload dimension winners — text:
+    1024 (E13); code: 512 (E16) if forced onto Qwen3, else E3. Storage
+    saving at 512 is 2×; at 768, 1.33×.
+
 ## Open items
 
 - 2k-ctx truncation caveat — sweep arms bound units at ≤1024 words
   (≈1.3–1.9k BPE tokens, word- vs char-based estimates), under 2k on both;
   the caveat still applies to parent-chunk scoring (tickets 06/07 records).
-- Ticket 09: truncation targets 1024→768/512, scope Qwen3-only (operator,
-  2026-12-21); vector-cache DECIDED — persist dumps at ticket 08, re-score
-  only (done: dumps in E8/E9/E10 carry both corpora's vectors; one view,
-  no re-embedding; E13 = from-dump record).
 - E5+ candidate: arctic query-prefix arm (`query: `, per its card) if
-  entity/code separation matters to the verdict — sweep results did not
-  change separation ranking (E2/E4 still lead); still open for ticket 10.
+  entity/code separation matters to the verdict — sweeps did not change
+  separation ranking (E2/E4 still lead; E13 confirms E2 @1024); still open
+  for ticket 10's trigger evaluation.
+- Post-thread adoption note (not this thread's scope): Qwen3-code users
+  may prefer 512 dims (denoising); text keeps native 1024 (see ticket 09).

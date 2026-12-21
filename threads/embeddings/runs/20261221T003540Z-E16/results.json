@@ -1,0 +1,75 @@
+{
+  "schema": "results/1",
+  "embedder": {
+    "name": "E2",
+    "params": {
+      "model": "qwen3-embedding:0.6b",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "dims": 1024,
+      "query_prefix": "Instruct: Given a user query, retrieve relevant passages that answer the query\nQuery: ",
+      "truncate": 512
+    },
+    "dims": 512
+  },
+  "corpus": {
+    "paths": [
+      "threads/embeddings/corpora/text.jsonl",
+      "threads/embeddings/corpora/code.jsonl"
+    ],
+    "sha256s": [
+      "645843f7b7bb0135702e0cf58f86910e3412fc3035537438ef6d1a1c7878c569",
+      "e53e694b02f7cd9dd589cfeb13a479a7e68a5698d711e7c9161732977c15757e"
+    ]
+  },
+  "golden": {
+    "path": "threads/embeddings/golden/golden-v1.json",
+    "sha256": "3ef299d0a10988313b8ef7e941a52beff14cfc590fde80f027689fa606bde7b3",
+    "ratified": true
+  },
+  "metrics": {
+    "per_workload": {
+      "text": {
+        "n": 10,
+        "hit@3": 0.8,
+        "hit@5": 0.8,
+        "mrr": 0.715327,
+        "ndcg@10": 0.739412
+      },
+      "code": {
+        "n": 10,
+        "hit@3": 0.5,
+        "hit@5": 0.6,
+        "mrr": 0.504286,
+        "ndcg@10": 0.615452
+      },
+      "entity": {
+        "n": 10,
+        "hit@3": 0.8,
+        "hit@5": 0.8,
+        "mrr": 0.618794,
+        "ndcg@10": 0.687993,
+        "separation": 0.248262
+      }
+    },
+    "held_out": {
+      "n": 6,
+      "hit@3": 0.5,
+      "hit@5": 0.666667,
+      "mrr": 0.479514,
+      "ndcg@10": 0.562332
+    }
+  },
+  "from_dump": {
+    "paths": [
+      "threads/embeddings/runs/20261221T003257Z-E13/vectors.jsonl"
+    ],
+    "sha256s": [
+      "190fc086c85b93abf8ca9867087c668eb3c1c88af084d609400e9be65362bb00"
+    ],
+    "corpus_sha256s": [
+      "645843f7b7bb0135702e0cf58f86910e3412fc3035537438ef6d1a1c7878c569",
+      "e53e694b02f7cd9dd589cfeb13a479a7e68a5698d711e7c9161732977c15757e"
+    ],
+    "golden_sha256": "3ef299d0a10988313b8ef7e941a52beff14cfc590fde80f027689fa606bde7b3"
+  }
+}
