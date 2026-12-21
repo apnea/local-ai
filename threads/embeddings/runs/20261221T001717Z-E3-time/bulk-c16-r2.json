@@ -1,0 +1,37 @@
+{
+  "schema": "timing/1",
+  "record": "bulk",
+  "config": {
+    "concurrency": 16,
+    "request_texts": 32,
+    "texts": 920,
+    "run": 2,
+    "warmup_discarded": true
+  },
+  "requests": 29,
+  "wall_s": 39.561075,
+  "texts_per_s": 23.26,
+  "prompt_tokens": 355005,
+  "tokens_per_s": 8973.6,
+  "peak_vram_mib": 3501,
+  "baseline_vram_mib": 3501,
+  "peak_ram_used_mib": 33343,
+  "embedder": {
+    "name": "E3",
+    "params": {
+      "model": "embeddinggemma:300m",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "dims": 768,
+      "query_prefix": null,
+      "truncate": null
+    },
+    "dims": 768
+  },
+  "corpus": {
+    "path": "threads/embeddings/corpora/text.jsonl",
+    "sha256": "645843f7b7bb0135702e0cf58f86910e3412fc3035537438ef6d1a1c7878c569",
+    "units": 920,
+    "sampled": 920,
+    "stride": 1
+  }
+}

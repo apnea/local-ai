@@ -1,0 +1,37 @@
+{
+  "schema": "timing/1",
+  "record": "bulk",
+  "config": {
+    "concurrency": 16,
+    "request_texts": 32,
+    "texts": 920,
+    "run": 3,
+    "warmup_discarded": true
+  },
+  "requests": 29,
+  "wall_s": 62.399692,
+  "texts_per_s": 14.74,
+  "prompt_tokens": 322721,
+  "tokens_per_s": 5171.8,
+  "peak_vram_mib": 4482,
+  "baseline_vram_mib": 4482,
+  "peak_ram_used_mib": 33084,
+  "embedder": {
+    "name": "E2",
+    "params": {
+      "model": "qwen3-embedding:0.6b",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "dims": 1024,
+      "query_prefix": "Instruct: Given a user query, retrieve relevant passages that answer the query\nQuery: ",
+      "truncate": null
+    },
+    "dims": 1024
+  },
+  "corpus": {
+    "path": "threads/embeddings/corpora/text.jsonl",
+    "sha256": "645843f7b7bb0135702e0cf58f86910e3412fc3035537438ef6d1a1c7878c569",
+    "units": 920,
+    "sampled": 920,
+    "stride": 1
+  }
+}

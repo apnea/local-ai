@@ -1,0 +1,128 @@
+{
+  "schema": "timing/1",
+  "record": "timing-summary",
+  "embedder": {
+    "name": "E2",
+    "params": {
+      "model": "qwen3-embedding:0.6b",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "dims": 1024,
+      "query_prefix": "Instruct: Given a user query, retrieve relevant passages that answer the query\nQuery: ",
+      "truncate": null
+    },
+    "dims": 1024
+  },
+  "corpus": {
+    "path": "threads/embeddings/corpora/text.jsonl",
+    "sha256": "645843f7b7bb0135702e0cf58f86910e3412fc3035537438ef6d1a1c7878c569",
+    "units": 920,
+    "sampled": 920,
+    "stride": 1
+  },
+  "config": {
+    "bulk_texts": 1000,
+    "bulk_request_texts": 32,
+    "bulk_concurrency": [
+      16,
+      32
+    ],
+    "bulk_runs": 3,
+    "latency_concurrency": [
+      1,
+      4,
+      8
+    ],
+    "latency_samples": 48,
+    "sample_interval_s": 2.0,
+    "warmup_discarded": true,
+    "gpu_sampled": true
+  },
+  "bulk": [
+    {
+      "file": "bulk-c16-r1.json",
+      "concurrency": 16,
+      "run": 1,
+      "texts_per_s": 14.73,
+      "tokens_per_s": 5166.3,
+      "wall_s": 62.466002,
+      "peak_vram_mib": 4482,
+      "peak_ram_used_mib": 33389
+    },
+    {
+      "file": "bulk-c16-r2.json",
+      "concurrency": 16,
+      "run": 2,
+      "texts_per_s": 14.74,
+      "tokens_per_s": 5169.5,
+      "wall_s": 62.428388,
+      "peak_vram_mib": 4482,
+      "peak_ram_used_mib": 33086
+    },
+    {
+      "file": "bulk-c16-r3.json",
+      "concurrency": 16,
+      "run": 3,
+      "texts_per_s": 14.74,
+      "tokens_per_s": 5171.8,
+      "wall_s": 62.399692,
+      "peak_vram_mib": 4482,
+      "peak_ram_used_mib": 33084
+    },
+    {
+      "file": "bulk-c32-r1.json",
+      "concurrency": 32,
+      "run": 1,
+      "texts_per_s": 14.75,
+      "tokens_per_s": 5172.7,
+      "wall_s": 62.389035,
+      "peak_vram_mib": 4482,
+      "peak_ram_used_mib": 33184
+    },
+    {
+      "file": "bulk-c32-r2.json",
+      "concurrency": 32,
+      "run": 2,
+      "texts_per_s": 14.73,
+      "tokens_per_s": 5165.8,
+      "wall_s": 62.472534,
+      "peak_vram_mib": 4482,
+      "peak_ram_used_mib": 33167
+    },
+    {
+      "file": "bulk-c32-r3.json",
+      "concurrency": 32,
+      "run": 3,
+      "texts_per_s": 14.74,
+      "tokens_per_s": 5172.1,
+      "wall_s": 62.396568,
+      "peak_vram_mib": 4485,
+      "peak_ram_used_mib": 33191
+    }
+  ],
+  "latency": [
+    {
+      "file": "latency-c1.json",
+      "concurrency": 1,
+      "samples": 48,
+      "p50_ms": 44.41720398608595,
+      "p95_ms": 151.90773596987128,
+      "peak_vram_mib": 4485
+    },
+    {
+      "file": "latency-c4.json",
+      "concurrency": 4,
+      "samples": 48,
+      "p50_ms": 218.8038529129699,
+      "p95_ms": 368.942623026669,
+      "peak_vram_mib": 4485
+    },
+    {
+      "file": "latency-c8.json",
+      "concurrency": 8,
+      "samples": 48,
+      "p50_ms": 423.2100589433685,
+      "p95_ms": 706.1069330666214,
+      "peak_vram_mib": 4485
+    }
+  ]
+}

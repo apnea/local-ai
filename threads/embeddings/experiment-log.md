@@ -41,7 +41,7 @@ ollama, no VRAM, no network).
 |---|---|---|
 | E0–E4 | model bake-off, per-workload scores (ticket 06) | done 2026-12-20 |
 | E5–E12 | chunk sweep on top-2 configs (ticket 08) | done 2026-12-21 |
-| E0–E4 | timing: bulk throughput (3 runs/config) + latency p50/p95 at concurrency 1/4/8 (ticket 07) | planned — GO gate |
+| E0–E4 | timing: bulk throughput (3 runs/config) + latency p50/p95 at concurrency 1/4/8 (ticket 07) | done 2026-12-21 |
 | E-winner | dimension sweep: MRL truncation 1024→768/512 + renorm (ticket 09) | planned — GO gate |
 | — | Pareto report + per-workload verdict (ticket 10) | planned |
 
@@ -267,6 +267,44 @@ subset. No blended block — per-workload is the decision surface (story 7).
     arms re-score from E8/E9/E10 dumps; the code-workload vectors ride the
     same dumps (code.jsonl embedded alongside), and E13 (E2 × code @1024)
     becomes a from-dump record.
+
+- **Timing results (ticket 07, #9)** — run 2026-12-21 00:00–00:25 UTC; runs
+  in `runs/20261221T000016Z-E0-time .. 20261221T002125Z-E4-time/` (GO =
+  operator, 2026-12-21, preflight entry). Protocol per candidate: bulk = 920
+  text units as documents, 32 texts/request, in-flight requests 16 and 32,
+  3 runs per level (the full matrix), warmup discarded; latency = 48
+  single-text query-role requests per level at c=1/4/8; VRAM/RAM sampled
+  every 2s. Every run placed 100% GPU (all models stopped first).
+
+  | config | bulk texts/s (med, c16→c32) | bulk tok/s (med) | p50 ms c1/c4/c8 | p95 ms c1/c4/c8 | peak VRAM |
+  |---|---|---|---|---|---|
+  | E0 nomic | 24 → 24 | 10,622 → 10,609 | 33 / 132 / 248 | 75 / 234 / 378 | 3188 MiB |
+  | E1 qwen3 | 15 → 15 | 5,184 → 5,186 | 44 / 210 / 405 | 149 / 355 / 667 | 4503 MiB |
+  | E2 qwen3+instr | 15 → 15 | 5,170 → 5,172 | 44 / 219 / 423 | 152 / 369 / 706 | 4485 MiB |
+  | E3 gemma | 23 → 23 | 8,980 → 8,979 | 35 / 143 / 270 | 88 / 217 / 406 | 3501 MiB |
+  | E4 arctic | 10 → 10 | 4,100 → 4,098 | 78 / 324 / 603 | 155 / 458 / 848 | 3511 MiB |
+
+  Observations:
+  - **Throughput is engine-bound, not concurrency-bound:** c16 → c32 moves
+    the median by <1% on every config (runs are tight: min–max within
+    ±0.5 texts/s). Ollama's scheduler already saturates the GPU at c=16
+    with 32-text requests; extra in-flight requests only deepen the queue.
+  - **Latency scales linearly with queue depth** — p50 ≈ ×4 at c4, ≈ ×7.5
+    at c8, i.e. service-rate × queue position; no tail explosion beyond
+    that, no collapse. Queueing is stable and predictable.
+  - **tok/s ranks E0 > E3 > E1 ≈ E2 > E4** (10.6k / 9.0k / 5.2k / 4.1k);
+    texts/s ranks the same (24 / 23 / 15 / 10) — corpus units average
+    ~440 BPE tokens, so texts/s inherits the token rate.
+  - **Qwen3's 8192-ctx runner reserves ~4.5 GB VRAM** (vs 3.2–3.5 GB for
+    the 2048-ctx models) — relevant only for co-residency; nothing else
+    ran during timing.
+  - Speed × quality preview (verdict = ticket 10): E3 is the only config
+    that is both fast (23 texts/s, 35 ms p50) and the code-quality winner;
+    E0 is the fastest and the text-quality co-winner; E1/E2 pay ~40% of
+    E0's throughput for the text quality near-tie; E4 is the slowest at
+    both. No config is quality-dominated AND speed-dominated.
+  - Serving-engine trigger evidence (ticket 10): no queueing pathology —
+    flat throughput, linear latency; ollama's own batching is the limiter.
 
 ## Open items
 
