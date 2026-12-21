@@ -443,6 +443,40 @@ subset. No blended block — per-workload is the decision surface (story 7).
     would cost E13's wall each time. Dims change scores only (text mrr
     0.801→0.751→0.715, code 0.404→0.452→0.504 — dimension-sweep entry).
 
+- **External comparison (open-codebase-index benchmark, 2026-08-12)** —
+  compared 2026-12-21 against
+  `/home/pete/src/open-codebase-index/docs/benchmarks/2026-08-12-local-embedding-model-comparison.md`
+  (the plugin project's own study: Apple silicon, end-to-end plugin retrieval
+  with RRF search + forced reindex + warm queries; 17 reviewed queries + 45
+  across five pinned JS/Python/Go/Rust repos; Hit@5/MRR@10/nDCG@10/p95;
+  models nomic, embeddinggemma, qwen3:0.6b, plus mxbai-embed-large and
+  bge-m3 which this thread never ran). Different pool, hardware, and
+  measurement surface — only orderings are comparable.
+
+  | claim | their study | this thread |
+  |---|---|---|
+  | gemma best MRR overall | 0.667 representative; 0.9407 cross-repo (tie with qwen3) | code winner 0.645 (next 0.539), entity co-winner 0.804 |
+  | nomic fastest | p95 406 ms rep / ~300 ms cross-repo | 24 texts/s, 33 ms p50 — fastest |
+  | qwen3 highest ceiling | best cross-repo nDCG 0.9203 | highest text mrr (0.801), best entity separation (E2 0.254) |
+  | qwen3 is the heavy one | 10-min timeout, run split | mid-pack speed, 8k-ctx runner holds ~4.5 GB VRAM |
+
+  **Agreement:** the model ordering on MRR-flavored metrics and the speed
+  ranking reproduce across pool, hardware, and pipeline. **Divergence and
+  the reason it matters:** their cohorts average across mixed-language
+  repos — no per-workload split — so nomic being the *worst* code
+  retriever here (0.280 vs E3's 0.645) is invisible in their numbers, and
+  their "differences are small / nomic as default" conclusion holds only
+  while code retrieval stays pooled. This thread is the reproduction their
+  doc prescribes, and it refines the recommendation: nomic for text, gemma
+  for code/entity. **Comparability caveats:** their pool is easy (100%
+  Hit@5 for all three, MRR ~0.94) vs this thread's harder golden (hard
+  negatives, separation; MRR 0.28–0.81); their latency is end-to-end plugin
+  query p95 on Apple silicon vs embed-only p50/bulk on the 1070; their
+  pipeline includes the plugin's RRF search, ours scores raw cosine over
+  frozen plugin-chunked units — their 100% Hit@5 doubles as end-to-end
+  evidence that the ticket-08-validated chunking works in the real
+  consumer. Absolute numbers do not transfer.
+
 ## Open items
 
 - 2k-ctx truncation caveat — sweep arms bound units at ≤1024 words
@@ -454,3 +488,6 @@ subset. No blended block — per-workload is the decision surface (story 7).
   for ticket 10's trigger evaluation.
 - Post-thread adoption note (not this thread's scope): Qwen3-code users
   may prefer 512 dims (denoising); text keeps native 1024 (see ticket 09).
+- Untested candidates surfaced by the open-codebase-index benchmark
+  (2026-08-12): `mxbai-embed-large`, `bge-m3` — phase-2 arms only, new
+  gate required.
